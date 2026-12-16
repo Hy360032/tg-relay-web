@@ -1,4 +1,13 @@
 .env
+.env.*
+!.env.example
 *.db*
 __pycache__/
 .venv/
+compose.override.yaml
+tls/
+*.key
+*.pem
+*.session
+*.session-journal
+.runtime/
