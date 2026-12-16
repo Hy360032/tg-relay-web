@@ -52,6 +52,8 @@ WEB_PORT=18116 TG_PROXY=http://192.168.1.20:7890 bash deploy.sh
 | `WEB_PORT` | `18115` | 宿主机端口，容器端口固定为 8080 |
 | `TG_PROXY` | 空 | Telegram 的 HTTP 或 SOCKS5 代理 |
 
+Compose 首次启动会通过独立的 `relay-key-init` 一次性服务创建密钥卷，之后把密钥只读挂载给主服务。`relay-key` 与 `relay-data` 是两个独立命名卷；请分别备份，并将密钥卷放在受信任的 NAS。若用 NAS 图形面板，确认面板支持 `depends_on.condition: service_completed_successfully`、`network_mode: none` 和 capability 配置。
+
 在 Bash 中生成摘要，不要把密码作为命令行参数：
 
 ```bash
@@ -60,7 +62,7 @@ export ADMIN_SHA256=$(printf '%s' "$pw" | sha256sum | cut -d ' ' -f 1)
 unset pw
 ```
 
-在同一终端执行以下命令。若使用面板，在你自己的安全终端用 `printf '%s\n' "$ADMIN_SHA256"` 取得摘要，填入项目环境变量，执行「构建并启动」即可。不要公开摘要或截图。
+在同一终端执行以下命令。首次启动会自动初始化密钥卷。若使用面板，在你自己的安全终端用 `printf '%s\n' "$ADMIN_SHA256"` 取得摘要，填入项目环境变量，执行「构建并启动」即可。不要公开摘要或截图。
 
 ```bash
 docker compose config --quiet
@@ -102,7 +104,7 @@ ssh -N -L 18115:127.0.0.1:18115 用户名@NAS地址
 
 - **更新**：在原项目目录执行 `git pull --ff-only`，或用新 ZIP 更新源码，然后重新执行 `bash deploy.sh`。保留原目录名称和 Compose 项目名，否则可能挂到新的数据卷。之前自定义的端口和代理也要再次传入。
 - **启停和日志**：用 `docker ps -a` 找到容器名，再执行 `docker logs --tail 100 容器名`、`docker stop 容器名` 或 `docker start 容器名`。脚本退出后不会把 `ADMIN_SHA256` 留在父终端；直接运行 Compose 管理命令提示缺变量时，按 2B 重新导出摘要。
-- **重启后显示未连接**：这是预期行为。命名卷 `relay-data` 保存目录 ID 和脱敏历史，不保存 115 CK、Bot Token 或待处理链接。重启后先连 115，再连 Bot；不要用 `docker compose down -v`，否则会一起删除数据卷。
+- **登录持久化**：Compose 首次启动时，隔离的 `relay-key-init` 服务会在独立的 `relay-key` 命名卷生成 32 字节安全随机二进制密钥（属主 10001:10001、权限 0400），主应用以只读方式挂载并用 AES-256-GCM 保存登录状态。首次登录后才产生加密存档。请像备份 `/data` 一样单独备份密钥卷，不能用新的密钥覆盖已有数据库；丢失密钥时保存的凭据无法解密。不要运行 `docker compose down -v`，它会一并删除卷。密钥和数据库同时泄露会失去保护。主动断开会删除对应存档；凭据被上游撤销时仍需重新登录。
 - **Bot 不回消息**：确认使用本人私聊、数字 ID 正确，检查代理是否可达。同一 Bot 不能同时运行多个轮询服务；已有 Webhook 时需先处理冲突。
 - **转存或离线失败**：先查看 115 是否已有结果，再检查 CK 有效期、分享提取码、保存目录、可用空间与离线配额。避免在超时后反复提交。
 
