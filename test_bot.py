@@ -35,6 +35,31 @@ class BotTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.bot = Bot('123:TEST_TOKEN', 7)
 
+    async def test_forwarded_photo_buttons(self):
+        msg = {'chat':{'type':'private','id':7}, 'from':{'id':7}, 'caption':'电影 1080P',
+               'forward_origin':{'type':'channel'}, 'photo':[{}]}
+        url = 'https://115.com/s/demo?password=A123'
+        msg['reply_markup'] = {'inline_keyboard':[[{'text':'🔎 链接地址','url':url}],
+                                  [{'url':url}, {'callback_data':'only_a_callback'}]]}
+        submit = AsyncMock(return_value='已受理')
+        with patch.object(self.bot, '_call', new_callable=AsyncMock) as reply:
+            await self.bot._handle(None,msg,submit)
+            submit.assert_awaited_once_with(Link('share','demo','A123'))
+            self.assertIn('电影',submit.await_args.args[0].caption)
+            self.assertEqual(reply.await_args.kwargs['text'],'已受理')
+
+    async def test_missing_and_indirect_buttons(self):
+        msg = {'chat':{'type':'private','id':7}, 'from':{'id':7}, 'caption':'图片',
+               'forward_origin':{'type':'channel'}}
+        submit = AsyncMock()
+        with patch.object(self.bot, '_call', new_callable=AsyncMock) as reply:
+            await self.bot._handle(None,msg,submit)
+            self.assertIn('未随消息',reply.await_args.kwargs['text'])
+            msg['reply_markup']={'inline_keyboard':[[{'url':'https://example.org/redirect'}]]}
+            await self.bot._handle(None,msg,submit)
+            self.assertIn('中转页',reply.await_args.kwargs['text'])
+            submit.assert_not_awaited()
+
     async def test_check(self):
         transport = httpx.MockTransport(lambda req: httpx.Response(
             200, json={'ok': True, 'result': {'username': 'relay_bot'}}))
