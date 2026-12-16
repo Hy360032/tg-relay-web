@@ -3,5 +3,8 @@
 !server.py
 !drive.py
 !bot.py
+!tglogin.py
+!vault.py
+!tgrules.py
 !static/
 !static/**
