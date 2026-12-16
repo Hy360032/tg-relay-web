@@ -1,0 +1,7 @@
+*
+!requirements.txt
+!server.py
+!drive.py
+!bot.py
+!static/
+!static/**
