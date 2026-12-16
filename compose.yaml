@@ -1,0 +1,32 @@
+services:
+  relay:
+    # 从当前目录构建，需同时下载源码和 Dockerfile。
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: tg-relay-web:local
+    pull_policy: never
+    init: true
+    restart: unless-stopped
+    ports:
+      # 默认仅本机可访问，NAS 推荐使用 SSH 隧道或同机 HTTPS 反代。
+      - "${BIND_IP:-127.0.0.1}:${WEB_PORT:-18115}:8080"
+    environment:
+      # 这里只传后台密码的摘要；115 CK 和 Bot Token 在网页中输入。
+      ADMIN_SHA256: "${ADMIN_SHA256:?Run bash deploy.sh first}"
+      TG_PROXY: "${TG_PROXY:-}"
+    volumes:
+      - relay-data:/data
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+volumes:
+  relay-data:
