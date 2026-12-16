@@ -1,4 +1,8 @@
 starlette==1.10.0
 uvicorn==0.58.0
 httpx[socks]==0.28.1
-p115cipher==0.0.6
+Telethon==1.46.0
+python-socks[asyncio]==2.8.2
+segno==1.6.6
+regex==2026.12.10
+cryptography==51.0.1
