@@ -23,6 +23,14 @@ class DummyDrive:
     async def account(self):
         return '测试用户'
 
+    async def folders(self, cid, offset=0):
+        root = dict(id='0', name='根目录')
+        movie = dict(id='1234567890123456789', name='电影')
+        tv = dict(id='9876543210123456789', name='剧集')
+        if cid == '0':
+            return dict(cid=cid, path=[root], items=[tv if offset else movie], next=None if offset else 1)
+        return dict(cid=cid, path=[root, movie if cid==movie['id'] else tv], items=[], next=None)
+
     async def save(self, code, password, folder):
         self.calls.append((code, password, folder))
         return '已转存'
