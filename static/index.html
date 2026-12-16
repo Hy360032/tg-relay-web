@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>工作台 · 云递</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script defer src="/static/app.js"></script>
+</head>
+<body>
+<svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="plane" viewBox="0 0 24 24"><path d="M21 3 3 10l7 3 3 8 8-18ZM10 13 21 3"/></symbol>
+  <symbol id="cloud" viewBox="0 0 24 24"><path d="M7 19a5 5 0 0 1-1-9.9 6.5 6.5 0 0 1 12.6 1.2A4.4 4.4 0 0 1 18 19Z"/></symbol>
+  <symbol id="folder-icon" viewBox="0 0 24 24"><path d="M2 7V6a2 2 0 0 1 2-2h5l3 3h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7Zm0 3h20"/></symbol>
+  <symbol id="reload" viewBox="0 0 24 24"><path d="M21 4v6h-6m6 0a9 9 0 1 0-.8 6"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
+  <symbol id="tray" viewBox="0 0 24 24"><path d="M2 14 6 5h12l4 9v5H2v-5Zm0 0h6q4 6 8 0h6"/></symbol>
+</svg>
+<header><div class="wrap bar">
+  <a class="brand" href="#home" aria-label="云递工作台"><svg viewBox="0 0 40 36" aria-hidden="true"><path fill="#2356dd" d="M10 31a9 9 0 0 1-2-17.8 12 12 0 0 1 23.5 1A8.5 8.5 0 0 1 30 31Z"/><path fill="white" d="m8 20 21-9-8 17-3-6 7-7-9 6Z"/></svg>云递</a>
+  <nav><a href="#home">工作台</a><a href="#settings">接入设置</a></nav>
+  <button id="refresh" class="quiet"><svg><use href="#reload"/></svg>刷新</button>
+</div></header>
+<main class="wrap">
+  <div id="error" role="alert" hidden></div>
+  <div id="home">
+    <div class="intro"><h1>工作台</h1><span>Telegram <svg><use href="#arrow"/></svg> 115 网盘</span></div>
+    <section class="workspace">
+      <form id="submit" autocomplete="off">
+        <h2><label for="text">新建任务</label></h2>
+        <p>支持 115 分享链接、磁力链接和 ed2k，多个链接请分行粘贴。</p>
+        <textarea id="text" rows="5" required spellcheck="false" placeholder="粘贴链接或包含链接的消息…"></textarea>
+        <div class="actions"><a class="destination" href="#settings"><svg><use href="#folder-icon"/></svg><span id="destination">读取保存目录…</span></a>
+          <button id="send" class="primary" disabled><svg><use href="#plane"/></svg>提交任务</button></div>
+      </form>
+      <aside>
+        <div class="row"><h2>接入状态</h2><a href="#settings">管理 <svg><use href="#arrow"/></svg></a></div>
+        <svg viewBox="0 0 280 72" class="route" aria-hidden="true">
+          <path d="M39 43C80 60 102 7 134 14c24 5 4 31-9 21-20-16 45-25 77-2q15 10 36 2" stroke-dasharray="4 6" stroke-width="1.6"/>
+          <path d="M211 32l5 7-8 3"/><circle cx="29" cy="42" r="24"/><circle cx="250" cy="33" r="24"/>
+          <use href="#plane" x="14" y="27" width="30" height="30"/><use href="#cloud" x="234" y="17" width="32" height="32"/>
+        </svg>
+        <div class="row service">115 网盘 <span id="driveState">读取中</span></div>
+        <div class="row service">Telegram Bot <span id="botState">读取中</span></div>
+        <p id="hint"></p>
+      </aside>
+    </section>
+    <section class="history">
+      <div class="row"><h2>任务记录</h2><select id="filter" aria-label="按任务状态筛选"><option value="">全部状态</option><option value="pending">处理中</option><option value="success">成功</option><option value="failed">失败</option></select></div>
+      <table><thead><tr><th>本地时间</th><th>类型</th><th>来源</th><th>状态</th><th>处理结果</th></tr></thead><tbody id="tasks"></tbody></table>
+      <div class="empty"><svg><use href="#tray"/></svg><span id="emptyText">正在读取任务记录…</span></div>
+    </section>
+  </div>
+  <div id="settings" hidden>
+    <div class="intro"><h1>接入设置</h1><a href="#home">返回工作台 <svg><use href="#arrow"/></svg></a></div>
+    <p class="reconnect">连接凭据仅保留在服务内存中。服务重启后，需重新连接 115 网盘和 Telegram Bot。</p>
+    <div class="settings">
+      <section><div><h2>115 网盘</h2><p>连接后即可转存分享链接和提交离线下载。</p></div>
+        <div><div class="row account"><strong id="driveName">读取中</strong><button class="remove" data-service="drive" hidden>断开连接</button></div>
+          <form id="drive" autocomplete="off" hidden><label for="cookie">115 Cookie</label><input id="cookie" type="password" autocomplete="new-password" required placeholder="粘贴 115 Cookie"><button class="primary">连接 115 网盘</button></form></div>
+      </section>
+      <section><div><h2>保存目录</h2><p>填写 115 网盘目录 ID，不是文件夹名称。根目录填 0。</p></div>
+        <form id="folder"><label for="folderId">目录 ID</label><input id="folderId" inputmode="numeric" pattern="[0-9]+" required placeholder="0"><button class="secondary" disabled>保存目录</button></form>
+      </section>
+      <section><div><h2>Telegram Bot</h2><p>仅接收指定用户发来的链接。手动提交无需连接机器人。</p></div>
+        <div><div class="row account"><strong id="botName">读取中</strong><button class="remove" data-service="bot" hidden>断开连接</button></div><p id="botInfo"></p>
+          <form id="bot" autocomplete="off" hidden><label for="owner">Telegram 用户 ID</label><input id="owner" inputmode="numeric" pattern="[0-9]+" required placeholder="你的数字 ID，不是用户名"><label for="token">Bot Token</label><input id="token" type="password" autocomplete="new-password" required placeholder="粘贴 BotFather 提供的 Token"><button class="primary">连接机器人</button></form></div>
+      </section>
+    </div>
+    <p>代理由服务端环境变量配置。请通过本机或可信的 HTTPS 连接提交凭据。</p>
+  </div>
+</main>
+<div id="notice" role="status" hidden></div>
+</body></html>
