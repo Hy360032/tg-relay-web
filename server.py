@@ -1,8 +1,5 @@
 """云递：单进程运行，持久化目录、转发规则和脱敏任务记录。"""
 import asyncio
-import base64
-import hashlib
-import hmac
 import json
 import logging
 import os
@@ -17,6 +14,7 @@ from starlette.responses import FileResponse, JSONResponse, PlainTextResponse
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
+from admin_auth import AdminAuth, COOKIE, RateLimited, SESSION_SECONDS
 from bot import Bot, Link, parse, resolve_links
 from drive import Drive, DriveError
 from tglogin import Login, LoginError
@@ -316,6 +314,73 @@ def error(detail, code=400):
     return JSONResponse({'detail': detail}, status_code=code)
 
 
+async def json_form(request, *, limit=65536):
+    media_type = request.headers.get('content-type', '').partition(';')[0].strip().lower()
+    if request.headers.get('x-relay') != '1' or media_type != 'application/json':
+        return None, error('请求格式错误', 403)
+    body = bytearray()
+    async for chunk in request.stream():
+        if len(body) + len(chunk) > limit:
+            return None, error('请求内容过大', 413)
+        body.extend(chunk)
+    try:
+        data = json.loads(body)
+    except (ValueError, RecursionError):
+        return None, error('无法读取请求')
+    if not isinstance(data, dict):
+        return None, error('参数错误')
+    return data, None
+
+
+def secure_cookie(request):
+    return request.url.scheme == 'https' or request.app.state.secure_cookie
+
+
+def signed_in(request, account, message):
+    auth = request.app.state.auth
+    auth.close(request.cookies.get(COOKIE))
+    response = JSONResponse({'message': message, 'username': account.username})
+    response.set_cookie(COOKIE, auth.open(account), max_age=SESSION_SECONDS,
+                        httponly=True, secure=secure_cookie(request), samesite='strict')
+    return response
+
+
+async def admin_api(request, action):
+    account = request.state.admin
+    if request.method == 'GET':
+        if action == 'admin':
+            return JSONResponse({'username': account.username})
+        return error('接口不存在', 404)
+
+    data, invalid = await json_form(request, limit=8192)
+    if invalid is not None:
+        return invalid
+    auth = request.app.state.auth
+    peer = request.client.host if request.client else 'unknown'
+    try:
+        if action == 'login':
+            account = await auth.verify(data.get('username'), data.get('password'), peer)
+            if account is None:
+                return error('用户名或密码不正确', 401)
+            return signed_in(request, account, '登录成功')
+        if action == 'logout':
+            auth.close(request.cookies.get(COOKIE))
+            response = JSONResponse({'message': '已退出登录'})
+            response.delete_cookie(COOKIE, httponly=True, secure=secure_cookie(request), samesite='strict')
+            return response
+        changed = await auth.change(account, data.get('username'), data.get('current_password'),
+                                    data.get('new_password', ''), peer)
+        if changed is None:
+            return error('当前密码不正确或账号已更新', 403)
+        return signed_in(request, changed, '管理员账号已更新')
+    except RateLimited:
+        response = error('尝试次数过多，请稍后再试', 429)
+        response.headers['Retry-After'] = '60'
+        return response
+    except ValueError as exc:
+        return error(str(exc))
+
+
 async def telegram(svc, action, data):
     async with svc.tg_lock:
         try:
@@ -403,25 +468,17 @@ async def telegram(svc, action, data):
 async def api(request):
     svc = request.app.state.service
     action = request.path_params['action']
+    if action in ('login', 'logout', 'admin'):
+        return await admin_api(request, action)
     if request.method == 'GET':
         if action == 'routing':
             return JSONResponse(svc.routes)
         if action == 'monitor':
             return JSONResponse(svc.monitor())
-        return JSONResponse(svc.state()) if action == 'state' else error('接口不存在', 404)
-    if request.headers.get('x-relay') != '1' or request.headers.get('content-type','').split(';')[0] != 'application/json':
-        return error('请求格式错误', 403)
-    body = bytearray()
-    async for chunk in request.stream():
-        if len(body) + len(chunk) > 65536:
-            return error('内容超过 64 KB', 413)
-        body.extend(chunk)
-    try:
-        data = json.loads(body)
-    except (ValueError, RecursionError):
-        return error('无法读取请求')
-    if not isinstance(data, dict):
-        return error('参数错误')
+        return JSONResponse(dict(svc.state(), admin_username=request.state.admin.username)) if action == 'state' else error('接口不存在', 404)
+    data, invalid = await json_form(request)
+    if invalid is not None:
+        return invalid
     if action.startswith('tg-'):
         return await telegram(svc, action, data)
     if action == 'routing':
@@ -522,12 +579,10 @@ async def api(request):
 
 @asynccontextmanager
 async def lifespan(app):
-    digest = os.environ.get('ADMIN_SHA256', '')
-    if not re.fullmatch('[0-9a-f]{64}', digest):
-        raise RuntimeError('请先按说明设置 ADMIN_SHA256')
-    app.state.auth = digest
     app.state.service = Service(os.getenv('DATABASE', 'tasks.db'))
     try:
+        app.state.auth = AdminAuth(app.state.service.db)
+        app.state.secure_cookie = os.getenv('ADMIN_COOKIE_SECURE', '').lower() in ('1', 'true')
         await app.state.service.restore()
         yield
     finally:
@@ -535,7 +590,7 @@ async def lifespan(app):
 
 
 async def home(request):
-    return FileResponse(STATIC / 'index.html')
+    return FileResponse(STATIC / ('index.html' if request.state.admin else 'login.html'))
 
 
 async def vault_error(request, exc):
@@ -547,17 +602,17 @@ app = Starlette(lifespan=lifespan, exception_handlers={VaultError:vault_error}, 
 
 
 async def protect(request, call_next):
-    if request.url.path == '/healthz':
+    path = request.url.path
+    if path == '/healthz' and request.method in ('GET', 'HEAD'):
         return PlainTextResponse('ok' if not app.state.service.worker.done() else 'failed',
                                  status_code=503 if app.state.service.worker.done() else 200)
-    auth = request.headers.get('authorization','')
-    try:
-        raw = base64.b64decode(auth[6:], validate=True) if auth.startswith('Basic ') else b''
-    except ValueError:
-        raw = b''
-    if not raw.startswith(b'admin:') or not hmac.compare_digest(hashlib.sha256(raw[6:]).hexdigest(), app.state.auth):
-        return PlainTextResponse('Authentication required', 401, headers={'WWW-Authenticate':'Basic realm="Relay", charset="UTF-8"'})
-    response = await call_next(request)
+    request.state.admin = request.app.state.auth.read(request.cookies.get(COOKIE))
+    public_view = request.method in ('GET', 'HEAD') and path in ('/', '/static/login.css', '/static/login.js')
+    public_login = request.method == 'POST' and path == '/api/login'
+    if request.state.admin is None and not (public_view or public_login):
+        response = error('请先登录云递', 401)
+    else:
+        response = await call_next(request)
     response.headers.update({'Cache-Control':'no-store', 'Referrer-Policy':'no-referrer',
                              'X-Content-Type-Options':'nosniff',
                              'Content-Security-Policy':"default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"})
