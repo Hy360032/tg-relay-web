@@ -9,8 +9,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from starlette.testclient import TestClient
-from test_server import DummyDrive
+from test_server import DummyDrive, logged_client
 from server import app, check_routes, destination, parse
 
 
@@ -53,9 +52,7 @@ class RouteIntegration(unittest.TestCase):
         DummyDrive.calls.clear()
 
     def session(self):
-        client = TestClient(app, headers={'X-Relay':'1'})
-        client.auth = self.auth
-        return client
+        return logged_client(app, self.auth)
 
     def test_upgrade_atomic_save(self):
         db = sqlite3.connect(self.path)
