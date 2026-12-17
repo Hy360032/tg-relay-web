@@ -30,7 +30,7 @@ jobs:
       - uses: docker/metadata-action@v5
         id: meta
         with:
-          images: ghcr.io/hy360032/tg-relay-web
+          images: ghcr.io/hy360032/yundi
           tags: |
             type=raw,value=latest
 
