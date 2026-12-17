@@ -7,9 +7,11 @@
   <link rel="stylesheet" href="/static/style.css">
   <link rel="stylesheet" href="/static/monitor.css">
   <link rel="stylesheet" href="/static/routing.css">
+  <link rel="stylesheet" href="/static/admin.css">
   <script defer src="/static/app.js"></script>
   <script defer src="/static/monitor.js"></script>
   <script defer src="/static/routing.js"></script>
+  <script defer src="/static/admin.js"></script>
 </head>
 <body>
 <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -39,6 +41,7 @@
       <a href="#home" data-tags="新建任务 磁力 ed2k 链接转存 离线下载"><svg><use href="#grid"/></svg>工作台</a>
       <a href="#history" data-tags="历史 状态 失败"><svg><use href="#history-icon"/></svg>任务记录</a>
       <a href="#settings" data-tags="设置 配置"><svg><use href="#sliders"/></svg>接入设置</a>
+      <a href="#admin" data-tags="登录 账号 管理员 用户名 密码 退出"><svg aria-hidden="true"><use href="#tg-shield"/></svg>账号设置</a>
     </details>
     <details open><summary>115 网盘</summary>
       <a href="#account" data-tags="CK Cookie 登录"><svg><use href="#cloud"/></svg>115 账号配置</a>
@@ -98,6 +101,46 @@
       </details>
     </div>
     <p id="storageMode">请仅通过本机或可信的 HTTPS 连接提交凭据。</p>
+  </div>
+  <div id="admin" hidden>
+    <section class="admin-card" aria-labelledby="admin-heading">
+      <h2 id="admin-heading">登录凭据</h2>
+      <div id="admin-status" class="admin-status" role="status"></div>
+      <form id="admin-form" method="post" action="/api/admin" novalidate>
+        <fieldset id="admin-fields" aria-labelledby="admin-heading" disabled>
+          <div class="admin-field">
+            <label for="admin-username">用户名</label>
+            <input id="admin-username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+          </div>
+          <div class="admin-field">
+            <label for="admin-current-password">当前密码</label>
+            <input id="admin-current-password" name="current_password" type="password" autocomplete="current-password" required>
+          </div>
+          <div class="admin-field">
+            <label for="admin-new-password">新密码</label>
+            <input id="admin-new-password" name="new_password" type="password" autocomplete="new-password" aria-describedby="admin-password-hint">
+            <small id="admin-password-hint">至少 12 个字符。留空可只修改用户名。</small>
+          </div>
+          <div class="admin-field">
+            <label for="admin-confirm-password">确认新密码</label>
+            <input id="admin-confirm-password" type="password" autocomplete="new-password">
+          </div>
+        </fieldset>
+        <div id="admin-error" class="admin-error" role="alert"></div>
+        <div class="admin-form-actions">
+          <button id="admin-save" class="primary" type="submit" disabled><svg aria-hidden="true"><use href="#save-icon"/></svg><span>保存修改</span></button>
+          <button id="admin-retry" type="button" hidden>重新读取</button>
+          <small>保存后，其他会话需要重新登录。</small>
+        </div>
+      </form>
+      <section class="admin-session" aria-labelledby="admin-session-heading">
+        <div>
+          <h2 id="admin-session-heading">当前会话</h2>
+          <p>退出此浏览器中的云递账号。</p>
+        </div>
+        <button id="admin-logout" type="button">退出登录</button>
+      </section>
+    </section>
   </div>
   <div id="directory" hidden>
     <p class="route-info">先匹配每条链接所在行和文件名，再匹配消息的公共说明。普通关键词不区分大小写，同一级按顺序取第一条命中规则，未命中则使用该类型的默认目录。CID 填 0 表示根目录。</p>
