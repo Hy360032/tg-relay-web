@@ -8,5 +8,6 @@
 !vault.py
 !tgrules.py
 !entrypoint.py
+!healthcheck.py
 !static/
 !static/**
