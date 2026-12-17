@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="180" viewBox="0 0 760 180" role="img" aria-label="云递">
+  <rect width="760" height="180" rx="20" fill="#eef4ff"/>
+  <g transform="translate(262 44) scale(2.4)">
+    <path fill="#2563eb" d="M10 31a9 9 0 0 1-2-17.8 12 12 0 0 1 23.5 1A8.5 8.5 0 0 1 30 31Z"/>
+    <path fill="#ffffff" d="m8 20 21-9-8 17-3-6 7-7-9 6Z"/>
+  </g>
+  <text x="372" y="108" font-family="Microsoft YaHei, PingFang SC, Noto Sans SC, sans-serif" font-size="56" font-weight="700" fill="#0f172a">云递</text>
+  <text x="374" y="134" font-family="Microsoft YaHei, PingFang SC, Noto Sans SC, sans-serif" font-size="15" fill="#64748b">Telegram → 115 · 链接转存与离线下载</text>
+</svg>
