@@ -7,7 +7,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: ghcr.io/hy360032/tg-relay-web:latest
+    image: ghcr.io/hy360032/yundi:latest
     pull_policy: missing
     init: true
     restart: unless-stopped
