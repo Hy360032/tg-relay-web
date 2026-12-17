@@ -24,7 +24,7 @@ const locations = new Map([
   ['tgLogin', {page:'settings', label:'个人账号登录', tags:'Telegram API ID Hash 手机号 扫码 会话', focus:'tgLoginDialog'}],
   ['admin', {page:'settings', label:'账号设置', tags:'管理员 用户名 密码 退出登录', focus:'admin-dialog'}],
 ]);
-const links = [...document.querySelectorAll('#rail nav a')];
+const links = [...document.querySelectorAll('#rail a')];
 const mobile = matchMedia('(max-width: 760px)');
 const query = el('query'), results = el('results');
 let currentPage = 'home', currentRoute = location.hash.slice(1) || 'home', showHistory = false, taskSignature = '';
@@ -44,7 +44,7 @@ function drawer(open, returnFocus = false) {
   el('shade').hidden = !open;
   el('menu').setAttribute('aria-expanded', String(open));
   document.querySelector('main').inert = open;
-  document.querySelector('.bar').inert = open;
+  for (const node of document.querySelectorAll('.topbar-inner > :not(#rail)')) node.inert = open;
   if (open && !wasOpen) (links.find(link => link.hasAttribute('aria-current')) || links[0]).focus();
   else if (returnFocus && mobile.matches) el('menu').focus();
 }
@@ -169,7 +169,7 @@ document.addEventListener('keydown', event => {
 for (const name of ['click', 'focusin']) document.addEventListener(name, event => {
   if (!event.target.closest('.search')) results.hidden = true;
 });
-el('menu').onclick = () => drawer(true);
+el('menu').onclick = () => { const visible = el('rail').classList.contains('visible'); drawer(!visible, visible); };
 el('shade').onclick = () => drawer(false, true);
 mobile.addEventListener('change', () => drawer(false));
 document.querySelectorAll('a[href^="#"]').forEach(link => link.addEventListener('click', event => {
