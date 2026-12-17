@@ -7,10 +7,9 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from starlette.testclient import TestClient
 from server import app
 from test_monitor import OfflineLogin
-from test_server import DummyDrive
+from test_server import DummyDrive, logged_client
 
 
 class SavedLogin(OfflineLogin):
@@ -63,9 +62,7 @@ class Persistence(unittest.TestCase):
         self.enterContext(patch.multiple('server',Drive=DummyDrive,Bot=SavedBot,Login=SavedLogin))
 
     def open(self):
-        c = TestClient(app,headers={'X-Relay':'1'})
-        c.auth = self.auth
-        return c
+        return logged_client(app, self.auth)
 
     def test_restore_and_explicit_disconnect(self):
         cookie,token,api_hash,password = [secrets.token_hex(16) for _ in range(4)]
