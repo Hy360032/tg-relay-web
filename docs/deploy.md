@@ -48,7 +48,7 @@ docker compose ps -a
 curl -fsS http://127.0.0.1:18115/healthz
 ```
 
-`relay-key-init` 成功生成或验证密钥后以状态码 0 退出。主服务 `relay` 启动后应显示 `healthy`，`/healthz` 返回 `ok`。可以用 `docker compose logs --tail 100 relay` 查看启动日志。
+`yundi` 启动时由入口脚本生成或校验 `/keys/relay.key`，然后降权运行服务。启动后应显示 `healthy`，`/healthz` 返回 `ok`。可以用 `docker compose logs --tail 100 relay` 查看启动日志。
 
 ## 3. 首次登录与修改账号
 
@@ -92,5 +92,4 @@ ssh -N -L 18115:127.0.0.1:18115 用户名@NAS地址
 - 分开备份 `relay-data` 与 `relay-key`，迁移时同时恢复这两个卷。`docker compose down -v` 会删除对应卷，遗失密钥会导致已保存的接入凭据无法恢复。
 - 忘记后台密码时，在部署目录执行 `docker compose exec relay python -m admin_auth reset`，按提示输入新密码。刷新网页登录。该命令只更新管理账号，接入设置与任务数据存放于同一数据卷的其他表。
 - Bot 没有回复时，检查代理、绑定用户 ID、Bot 私聊和其他轮询实例。转存或离线失败时，先查 115 的任务状态，再核对分享提取码、目录与配额。
-
 
