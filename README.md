@@ -16,13 +16,13 @@
 
 ## NAS / Linux Docker Compose 部署
 
-需要 Docker Engine、带 `--wait` 的 Compose v2、Bash、sha256sum。登录 GitHub 后点击 **Code → Download ZIP**，把完整源码解压到 NAS。在含有 `compose.yaml` 的目录执行：
+下载完整源码，进入 `compose.yaml` 所在目录。在 Compose 项目变量中设置首次登录用的 `ADMIN_USERNAME` 和 `ADMIN_PASSWORD`，然后构建并启动。
 
 ```bash
-bash deploy.sh
+docker compose up -d --build --wait
 ```
 
-按提示设置至少 16 位的随机管理密码，输入不回显。脚本本地生成摘要、检查 Compose 配置、构建镜像、启动并等待健康检查。用户名为 `admin`。重建时再运行脚本可重新设置密码；仅重启已有容器无需重新构建。不要在多人可读的日志里输出容器配置。
+也可以用 `bash deploy.sh` 交互设置初始密码，默认用户名为 `admin`。首次登录后，从「系统工具 → 账号设置」修改用户名或密码。以后以后台保存的账号为准。
 
 默认只监听部署主机 `127.0.0.1:18115`。在同机浏览器访问 http://127.0.0.1:18115 。NAS 使用同机 HTTPS 反向代理，或者在电脑终端建立 SSH 隧道后访问相同网址：
 
@@ -30,13 +30,9 @@ bash deploy.sh
 ssh -N -L 18115:127.0.0.1:18115 用户名@NAS地址
 ```
 
-端口被占用时用 `WEB_PORT=18116 bash deploy.sh`。可通过 `BIND_IP` 指定监听地址；后台使用 HTTP Basic，不要把明文 HTTP 暴露到公网或不可信网络。代理示例（替换为容器可访问的代理服务器地址）：
+用 `WEB_PORT` 调整宿主机端口，用 `TG_PROXY` 设置 Telegram 与 Telegraph 代理。跨设备访问时可使用 HTTPS 反向代理，并设置 `ADMIN_COOKIE_SECURE=1`。设置实例见 [Compose 部署教程](docs/deploy.md#5-nas-常用设置)。
 
-```bash
-TG_PROXY=http://192.168.1.20:7890 bash deploy.sh
-```
-
-代理只用于 Telegram，支持 HTTP 或 socks5。容器内 127.0.0.1 不是宿主机。115 直连。一个 Bot 仅运行一个长轮询实例；若原有 Webhook 或其他程序在使用，先自行处理冲突，本程序不会删除 Webhook。
+一个 Bot 只需运行一个长轮询实例。若该 Bot 已经在其他程序或 Webhook 中使用，请先处理原来的配置。
 
 ## 接入与验收
 
