@@ -37,8 +37,12 @@ def validate_username(value):
 
 
 def validate_password(value):
-    if not isinstance(value, str) or not 12 <= len(value) <= 256 or not value.isprintable():
-        raise ValueError('新密码需为 12 至 256 个可见字符')
+    if not isinstance(value, str) or not value:
+        raise ValueError('请填写密码')
+    try:
+        value.encode('utf-8')
+    except UnicodeError:
+        raise ValueError('密码编码无效') from None
     return value
 
 
@@ -53,9 +57,10 @@ def _verifier(password):
 
 
 def _matches(account, username, password):
-    if (not isinstance(username, str) or not isinstance(password, str)
-            or len(username) > 64 or not 1 <= len(password) <= 256
-            or not username.isprintable() or not password.isprintable()):
+    try:
+        validate_username(username)
+        validate_password(password)
+    except ValueError:
         return False
     method, body = account.verifier.split(':', 1)
     if method == 'sha256':
@@ -200,13 +205,13 @@ def _main():
         default_name = saved_username(db)
         if sys.stdin.isatty():
             username = input(f'用户名（回车保留 {default_name}）：').strip() or default_name
-            password = getpass.getpass('新密码（至少 12 位）：')
+            password = getpass.getpass('新密码：')
             if password != getpass.getpass('再次输入新密码：'):
                 raise SystemExit('两次输入的密码不一致')
         else:
             # Non-interactive recovery receives the password on stdin only.
             username = default_name
-            password = sys.stdin.readline(258).removesuffix('\n')
+            password = sys.stdin.readline().removesuffix('\n')
         try:
             reset_account(db, username, password)
         except ValueError as exc:
