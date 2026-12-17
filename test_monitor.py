@@ -9,11 +9,10 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
-from starlette.testclient import TestClient
 from telethon.tl.types import Message, PeerChannel
 
 import server
-from test_server import DummyDrive
+from test_server import DummyDrive, logged_client
 
 
 class OfflineLogin:
@@ -50,9 +49,7 @@ class MonitorIntegration(unittest.TestCase):
                          include='电影', exclude='预告', prefix='', spoiler=False)
 
     def session(self):
-        c = TestClient(server.app, headers={'X-Relay':'1'})
-        c.auth = self.auth
-        return c
+        return logged_client(server.app, self.auth)
 
     def test_reject_bad_config(self):
         with self.session() as c:
@@ -60,7 +57,8 @@ class MonitorIntegration(unittest.TestCase):
                 self.assertEqual(c.post('/api/tg-rules', json=dict(enabled=False,rules=[row])).status_code, 400)
             self.assertEqual(c.post('/api/tg-rules', json=dict(enabled=True,rules=[self.rule])).status_code, 400)
             self.assertEqual(c.get('/api/monitor').json()['rules'], [])
-            self.assertEqual(c.get('/api/monitor', auth=None).status_code, 401)
+            c.cookies.clear()
+            self.assertEqual(c.get('/api/monitor').status_code, 401)
 
     def test_own_bot_target_and_source_guard(self):
         from telethon.tl.types import InputPeerUser
