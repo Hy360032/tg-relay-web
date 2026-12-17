@@ -47,12 +47,26 @@ def check():
             assert runner.started
             with sync_playwright() as pw:
                 browser = pw.chromium.launch(channel='chrome')
-                page = browser.new_page(http_credentials={'username':'admin','password':password})
+                page = browser.new_page(viewport={'width': 1366, 'height': 840})
                 page.set_default_timeout(6000)
                 errors = []
                 page.on('pageerror', lambda e: errors.append(str(e)))
-                page.goto(url)
+                page.goto(url + '/#home')
+                page.wait_for_selector('#login-form')
+                for width, height in [(1366, 840), (390, 844), (2560, 1271)]:
+                    page.set_viewport_size({'width': width, 'height': height})
+                    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+                    if os.getenv('PREVIEW'):
+                        page.screenshot(path=f'{os.environ["PREVIEW"]}/webui-login-{width}.png')
+                page.fill('#login-username', 'admin')
+                page.fill('#login-password', 'smoke-incorrect')
+                page.click('#login-form button[type=submit]')
+                page.wait_for_selector('#login-error:text("不正确")')
+                assert page.input_value('#login-password') == ''
+                page.fill('#login-password', password)
+                page.press('#login-password', 'Enter')
                 page.wait_for_selector('#driveState:text("未连接")')
+                assert page.url.endswith('#home')
                 for width in [1366,1920,390]:
                     page.set_viewport_size({'width':width,'height':840})
                     for path in ['home','settings']:
@@ -196,9 +210,40 @@ def check():
                 page.reload()
                 page.wait_for_selector('#tgStatus:text("已启用")')
                 assert page.locator('.tg-rule').count() == 2
+
+                page.click('#menu')
+                page.click('nav a[href="#admin"]')
+                page.wait_for_selector('#admin-save:enabled')
+                assert page.input_value('#admin-username') == 'admin'
+                for width in (390, 1366):
+                    page.set_viewport_size({'width': width, 'height': 844})
+                    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+                    if os.getenv('PREVIEW'):
+                        page.screenshot(path=f'{os.environ["PREVIEW"]}/webui-admin-{width}.png')
+                replacement = secrets.token_hex(16)
+                page.fill('#admin-username', 'relay-admin')
+                page.fill('#admin-current-password', password)
+                page.fill('#admin-new-password', replacement)
+                page.fill('#admin-confirm-password', 'smoke-mismatch')
+                page.click('#admin-save')
+                page.wait_for_selector('#admin-error:text("不一致")')
+                page.fill('#admin-confirm-password', replacement)
+                page.click('#admin-save')
+                page.wait_for_selector('#notice:text("已更新")')
+                assert page.input_value('#admin-current-password') == ''
+                page.reload()
+                page.wait_for_selector('#admin-save:enabled')
+                assert page.input_value('#admin-username') == 'relay-admin'
+                page.click('#admin-logout')
+                page.wait_for_selector('#login-form')
+                assert not page.url.endswith('#admin')
+                page.fill('#login-username', 'relay-admin')
+                page.fill('#login-password', replacement)
+                page.click('#login-form button[type=submit]')
+                page.wait_for_selector('#rail')
                 assert not errors, errors
                 browser.close()
-                print('Chrome desktop/mobile, settings, queue, results and filtering: OK')
+                print('Chrome login, credential updates, logout and workspace flows: OK')
         finally:
             runner.should_exit = True
             thread.join(5)
