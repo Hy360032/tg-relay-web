@@ -6,13 +6,13 @@
 
 ## 1. 准备 Compose 和初始账号
 
-在 NAS 上准备 Docker Engine 和 Docker Compose v2。首次构建需要访问 Docker Hub 和 PyPI。从 GitHub 下载完整源码，进入 `compose.yaml` 所在目录。[下载 ZIP](https://github.com/Hy360032/tg-relay-web/archive/refs/heads/main.zip)
+在 NAS 上准备 Docker Engine 和 Docker Compose v2。首次构建需要访问 Docker Hub 和 PyPI。从 GitHub 下载完整源码，进入 `compose.yaml` 所在目录。[下载 ZIP](https://github.com/Hy360032/yundi/archive/refs/heads/main.zip)
 
 也可以在 NAS 终端克隆公开仓库。
 
 ```bash
-git clone https://github.com/Hy360032/tg-relay-web.git
-cd tg-relay-web
+git clone https://github.com/Hy360032/yundi.git
+cd yundi
 ```
 
 在 NAS 的 Compose 项目变量中填入初始账号，或者在 `compose.yaml` 同目录新建本机的 `.env`。将第二行的空值换成你自己生成的随机密码，不能留空。
@@ -39,7 +39,7 @@ ADMIN_USERNAME=admin bash deploy.sh
 
 ## 2. 启动容器
 
-镜像已发布到 GitHub Container Registry：`ghcr.io/hy360032/tg-relay-web:latest`。在 `compose.yaml` 所在目录执行以下命令即可（只需要这一个 compose 文件）。如果用 NAS 图形面板，将项目的工作目录指向该目录，选择拉取并启动。
+镜像已发布到 GitHub Container Registry：`ghcr.io/hy360032/yundi:latest`。在 `compose.yaml` 所在目录执行以下命令即可（只需要这一个 compose 文件）。如果用 NAS 图形面板，将项目的工作目录指向该目录，选择拉取并启动。
 
 ```bash
 docker compose config --quiet
