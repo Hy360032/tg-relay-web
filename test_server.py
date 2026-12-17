@@ -5,12 +5,28 @@ import secrets
 import tempfile
 import time
 import unittest
+from contextlib import contextmanager
 from pathlib import Path
 from unittest.mock import patch
 
 from starlette.testclient import TestClient
 
 import server
+
+
+def log_in(client, credentials):
+    username, password = credentials
+    response = client.post('/api/login', headers={'X-Relay': '1'},
+                           json={'username': username, 'password': password})
+    assert response.status_code == 200, response.status_code
+    return response
+
+
+@contextmanager
+def logged_client(app, credentials):
+    with TestClient(app, headers={'X-Relay': '1'}) as client:
+        log_in(client, credentials)
+        yield client
 
 
 class DummyDrive:
@@ -67,9 +83,9 @@ class WebTests(unittest.TestCase):
     def test_access(self):
         with TestClient(server.app) as c:
             self.assertEqual(c.get('/healthz').status_code, 200)
-            for path in ['/', '/api/state', '/static/app.js']:
+            for path in ['/api/state', '/static/app.js', '/static/index.html']:
                 self.assertEqual(c.get(path).status_code, 401)
-            c.auth = self.auth
+            log_in(c, self.auth)
             self.assertEqual(c.post('/api/folder', json={'folder':'1'}).status_code, 403)
             c.headers['X-Relay'] = '1'
             for path, data in [('folder',{'folder':'../'}), ('drive',{'cookie':''}),
@@ -77,8 +93,7 @@ class WebTests(unittest.TestCase):
                 self.assertEqual(c.post('/api/'+path, json=data).status_code, 400)
 
     def test_round_trip(self):
-        with TestClient(server.app, headers={'X-Relay':'1'}) as c:
-            c.auth = self.auth
+        with logged_client(server.app, self.auth) as c:
             def send(path, **data):
                 response = c.post('/api/'+path, json=data)
                 self.assertEqual(response.status_code, 200, response.text)
@@ -99,8 +114,8 @@ class WebTests(unittest.TestCase):
             self.assertTrue(all(call[-1] == '1234567890123456789' for call in DummyDrive.calls))
             send('disconnect', service='bot')
             send('disconnect', service='drive')
-        with TestClient(server.app) as c:
-            state = c.get('/api/state', auth=self.auth).json()
+        with logged_client(server.app, self.auth) as c:
+            state = c.get('/api/state').json()
             self.assertFalse(state['drive'] or state['bot'])
             self.assertEqual(len(state['tasks']), 4)
             self.assertEqual(state['folder'], '1234567890123456789')
