@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>登录 · 云递</title>
+  <link rel="stylesheet" href="/static/login.css">
+  <script defer src="/static/login.js"></script>
+</head>
+<body>
+  <main class="login">
+    <header class="login-heading">
+      <h1>
+        <svg viewBox="0 0 40 36" aria-hidden="true"><path fill="#2356dd" d="M10 31a9 9 0 0 1-2-17.8 12 12 0 0 1 23.5 1A8.5 8.5 0 0 1 30 31Z"/><path fill="white" d="m8 20 21-9-8 17-3-6 7-7-9 6Z"/></svg>
+        云递
+      </h1>
+      <p>使用管理员账号登录工作台</p>
+    </header>
+    <form id="login-form" method="post" action="/api/login" novalidate>
+      <div class="login-field">
+        <label for="login-username">用户名</label>
+        <input id="login-username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+      </div>
+      <div class="login-field">
+        <label for="login-password">密码</label>
+        <input id="login-password" name="password" type="password" autocomplete="current-password" required>
+      </div>
+      <p id="login-error" class="login-error" role="alert"></p>
+      <button class="login-submit" type="submit" disabled>登录</button>
+    </form>
+    <p id="login-status" class="visually-hidden" role="status"></p>
+    <noscript><p class="login-error">请启用 JavaScript 后重新打开此页面。</p></noscript>
+  </main>
+</body>
+</html>
