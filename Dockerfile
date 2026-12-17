@@ -4,7 +4,7 @@ WORKDIR /app
 COPY requirements.txt ./
 RUN pip install --no-cache-dir --disable-pip-version-check -r requirements.txt \
     && mkdir -p /data && chown 10001:10001 /data
-COPY bot.py drive.py server.py tglogin.py tgrules.py vault.py ./
+COPY bot.py drive.py server.py tglogin.py tgrules.py vault.py admin_auth.py ./
 COPY static/ ./static/
 USER 10001:10001
 RUN python -c "import server"
