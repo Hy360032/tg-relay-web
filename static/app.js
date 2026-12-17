@@ -7,6 +7,7 @@ const localTime = new Intl.DateTimeFormat('zh-CN', {
   year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', second:'2-digit', hourCycle:'h23'
 });
 let state, busy = false, revision = 0, timer, refreshing = false;
+let authRedirecting = false, signingOut = false;
 
 function clearSecrets() {
   el('cookie').value = el('token').value = '';
@@ -21,10 +22,11 @@ function drawer(open) {
 function navigate() {
   const active = links.find(a => a.hash === location.hash) || links[0];
   const key = active.hash.slice(1);
-  const settings = !['home','history','monitor','directory'].includes(key);
+  const settings = ['settings','account','telegram'].includes(key);
   el('settings').hidden = !settings;
   el('monitor').hidden = key !== 'monitor';
   el('directory').hidden = key !== 'directory';
+  el('admin').hidden = key !== 'admin';
   el('home').hidden = !['home','history'].includes(key);
   document.querySelector('.workspace').hidden = key === 'history';
   links.forEach(a => a.removeAttribute('aria-current'));
@@ -94,6 +96,7 @@ panels.forEach(p => p.ontoggle = () => {
 function primaryAction() {
   if (!el('directory').hidden) return ['保存修改','save-icon',() => el('routingSave').click()];
   if (!el('monitor').hidden) return ['保存修改','save-icon',() => el('tgSave').click()];
+  if (!el('admin').hidden) return ['保存修改','save-icon',() => el('admin-form').requestSubmit()];
   if (el('settings').hidden) return location.hash === '#history' ? ['刷新记录','reload',refresh] : ['接入设置','sliders',() => location.hash='settings'];
   const form = document.querySelector('#settings details[open] form:not([hidden])');
   if (!form) return ['刷新状态','reload',refresh];
@@ -106,6 +109,14 @@ function notify(text) {
   el('notice').hidden = false;
   timer = setTimeout(() => el('notice').hidden = true, 5000);
 }
+function returnToLogin() {
+  if (authRedirecting || new URLSearchParams(location.search).get('session') === 'expired') return;
+  authRedirecting = true;
+  const url = new URL('/', location.href);
+  url.searchParams.set('session', 'expired');
+  url.hash = location.hash;
+  location.replace(url);
+}
 async function api(path, data) {
   const options = {cache:'no-store', redirect:'error'};
   if (data) Object.assign(options, {method:'POST', headers:{'Content-Type':'application/json','X-Relay':'1'}, body:JSON.stringify(data)});
@@ -117,8 +128,13 @@ async function api(path, data) {
     throw new Error(data ? '未收到确认，请刷新并核对结果后再试。' : '无法读取状态，请检查网络和服务后刷新。');
   }
   if (!response.ok) {
-    let message = typeof result.detail === 'string' ? result.detail : `请求失败 (${response.status})，请检查输入。`;
-    for (const secret of [data?.cookie, data?.token, data?.password, data?.api_id, data?.api_hash]) if (secret) message = message.replaceAll(secret,'***');
+    if (response.status === 401) {
+      if (!signingOut || path === 'logout') returnToLogin();
+      throw new Error('登录已过期，请重新登录。');
+    }
+    let message = typeof result?.detail === 'string' ? result.detail : `请求失败 (${response.status})，请检查输入。`;
+    const secrets = [data?.cookie, data?.token, data?.password, data?.api_id, data?.api_hash, data?.current_password, data?.new_password];
+    for (const secret of secrets.filter(Boolean).map(String).sort((a,b) => b.length - a.length)) message = message.replaceAll(secret,'***');
     throw new Error(message);
   }
   return result;
@@ -151,6 +167,7 @@ function controls() {
   el('action').querySelector('span').textContent = title;
   el('action').querySelector('use').setAttribute('href','#'+icon);
   if (!el('directory').hidden) el('action').disabled = el('routingSave').disabled;
+  if (!el('admin').hidden) el('action').disabled = el('admin-save').disabled;
   el('send').disabled = busy || !state?.drive || !el('text').value.trim();
 }
 function render() {
@@ -180,6 +197,11 @@ async function refresh(manual = false) {
     const data = await api('state');
     if (version !== revision) return;
     state = data;
+    const url = new URL(location.href);
+    if (!authRedirecting && url.searchParams.get('session') === 'expired') {
+      url.searchParams.delete('session');
+      history.replaceState(history.state, '', url);
+    }
     render();
     el('error').hidden = true;
     if (manual) notify('状态已刷新');
@@ -235,9 +257,10 @@ document.querySelectorAll('[data-service]').forEach(button => {
 });
 el('text').oninput = controls;
 el('filter').onchange = () => state && renderTasks();
-el('refresh').onclick = () => {drawer(false);if (el('monitor').hidden && el('directory').hidden) refresh(true);};
+el('refresh').onclick = () => {drawer(false);if (el('monitor').hidden && el('directory').hidden && el('admin').hidden) refresh(true);};
 window.addEventListener('hashchange',navigate);
 window.addEventListener('pagehide',clearSecrets);
+window.addEventListener('pageshow',event => { if (event.persisted) refresh(); });
 navigate();
 refresh();
 setInterval(() => { if (!busy && !refreshing && !document.hidden && !el('home').hidden) refresh(); }, 10000);
