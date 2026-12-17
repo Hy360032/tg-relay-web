@@ -91,4 +91,4 @@ ssh -N -L 18115:127.0.0.1:18115 用户名@NAS地址
 - 忘记后台密码时，在部署目录执行 `docker compose exec relay python -m admin_auth reset`，按提示输入新密码。刷新网页登录。该命令只更新管理账号，接入设置与任务数据存放于同一数据卷的其他表。
 - Bot 没有回复时，检查代理、绑定用户 ID、Bot 私聊和其他轮询实例。转存或离线失败时，先查 115 的任务状态，再核对分享提取码、目录与配额。
 
-教程结构参考 [FBZ 快速部署](https://doc.videohack.shop/guide/quickstart)。
+
