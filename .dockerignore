@@ -1,6 +1,7 @@
 *
 !requirements.txt
 !server.py
+!admin_auth.py
 !drive.py
 !bot.py
 !tglogin.py
