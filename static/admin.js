@@ -69,9 +69,6 @@
     const name = username.value.trim();
     if (!name) return showError('请输入用户名。', username);
     if (!current.value) return showError('请输入当前密码。', current);
-    if (next.value && [...next.value].length < 12) {
-      return showError('新密码至少需要 12 个字符。', next);
-    }
     if (next.value !== confirm.value) return showError('两次输入的新密码不一致。', confirm);
 
     const payload = {username: name, current_password: current.value, new_password: next.value};
