@@ -76,6 +76,10 @@ body {
 .login-field input[aria-invalid="true"] { border-color: var(--danger); }
 .login-field input[readonly] { color: var(--muted); }
 
+.login-remember { margin-top: 14px; font-size: 13px; }
+.login-remember label { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); cursor: pointer; }
+.login-remember input { width: 16px; height: 16px; margin: 0; accent-color: var(--blue); cursor: pointer; }
+
 .login-submit {
   margin-top: 24px;
   padding: 10px 12px;
