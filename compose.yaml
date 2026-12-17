@@ -1,38 +1,6 @@
 name: yundi
 
 services:
-  relay-key-init:
-    container_name: yundi-key-init
-    image: yundi:latest
-    pull_policy: never
-    user: "0:0"
-    restart: "no"
-    entrypoint: ["python", "-c"]
-    command:
-      - |
-        import os, stat
-        path = "/keys/relay.key"
-        if not os.path.exists(path):
-            os.umask(0o177)
-            fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o400)
-            try:
-                if os.write(fd, os.urandom(32)) != 32: raise RuntimeError("key write failed")
-                os.fchown(fd, 10001, 10001)
-                os.fsync(fd)
-            finally: os.close(fd)
-        info = os.stat(path, follow_symlinks=False)
-        if not stat.S_ISREG(info.st_mode) or info.st_size != 32 or info.st_uid != 10001 or stat.S_IMODE(info.st_mode) not in (0o400, 0o600): raise RuntimeError("invalid key file")
-    volumes:
-      - relay-key:/keys
-    read_only: true
-    tmpfs:
-      - /tmp
-    network_mode: none
-    cap_drop: [ALL]
-    cap_add: [CHOWN]
-    security_opt:
-      - no-new-privileges:true
-
   relay:
     container_name: yundi
     # 从当前目录构建，需同时下载源码和 Dockerfile。
@@ -43,9 +11,8 @@ services:
     pull_policy: never
     init: true
     restart: unless-stopped
-    depends_on:
-      relay-key-init:
-        condition: service_completed_successfully
+    # 入口脚本先以 root 确保 /keys/relay.key，再降权到 10001 运行服务。
+    user: "0:0"
     ports:
       # 默认仅本机可访问，NAS 推荐使用 SSH 隧道或同机 HTTPS 反代。
       - "${BIND_IP:-127.0.0.1}:${WEB_PORT:-18115}:8080"
@@ -70,6 +37,7 @@ services:
     tmpfs:
       - /tmp
     cap_drop: [ALL]
+    cap_add: [CHOWN, SETGID, SETUID]
     security_opt:
       - no-new-privileges:true
 volumes:
