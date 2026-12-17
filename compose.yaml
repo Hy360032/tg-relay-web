@@ -28,6 +28,7 @@ services:
     volumes:
       - relay-data:/data
       - relay-key:/keys:ro
+      - ./tls:/tls:ro
     logging:
       driver: json-file
       options:
