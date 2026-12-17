@@ -57,6 +57,7 @@ def check():
                     page.click(f'nav a[href="#{path}"]')
                 page.goto(url + '/#home')
                 page.wait_for_selector('#login-form')
+                assert page.is_visible('#login-remember')
                 for width, height in [(1366, 840), (390, 844), (2560, 1271)]:
                     page.set_viewport_size({'width': width, 'height': height})
                     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
@@ -68,8 +69,10 @@ def check():
                 page.wait_for_selector('#login-error:text("不正确")')
                 assert page.input_value('#login-password') == ''
                 page.fill('#login-password', password)
+                page.check('#login-remember')
                 page.press('#login-password', 'Enter')
                 page.wait_for_selector('#driveState:text("未连接")')
+                assert page.evaluate("JSON.parse(localStorage.getItem('yundi.login.remember') || 'null')") == {'username':'admin','password':password}
                 assert page.url.endswith('#home')
                 for width in [1366,1920,390]:
                     page.set_viewport_size({'width':width,'height':840})
@@ -247,10 +250,14 @@ def check():
                 page.click('#admin-logout')
                 page.wait_for_selector('#login-form')
                 assert not page.url.endswith('#admin')
+                assert page.input_value('#login-username') == 'admin'
+                assert page.input_value('#login-password') == password
+                assert page.is_checked('#login-remember')
                 page.fill('#login-username', 'relay-admin')
                 page.fill('#login-password', replacement)
                 page.click('#login-form button[type=submit]')
                 page.wait_for_selector('#rail')
+                assert page.evaluate("JSON.parse(localStorage.getItem('yundi.login.remember') || 'null')") == {'username':'relay-admin','password':replacement}
                 assert not errors, errors
                 browser.close()
                 print('Chrome login, credential updates, logout and workspace flows: OK')
