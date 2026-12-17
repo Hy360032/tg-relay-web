@@ -3,11 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
   <title>工作台 · 云递</title>
   <link rel="stylesheet" href="/static/style.css">
-  <link rel="stylesheet" href="/static/monitor.css">
-  <link rel="stylesheet" href="/static/routing.css">
-  <link rel="stylesheet" href="/static/admin.css">
   <script defer src="/static/app.js"></script>
   <script defer src="/static/monitor.js"></script>
   <script defer src="/static/routing.js"></script>
@@ -16,239 +14,281 @@
 <body>
 <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
   <symbol id="plane" viewBox="0 0 24 24"><path d="M21 3 3 10l7 3 3 8 8-18ZM10 13 21 3"/></symbol>
-  <symbol id="cloud" viewBox="0 0 24 24"><path d="M7 19a5 5 0 0 1-1-9.9 6.5 6.5 0 0 1 12.6 1.2A4.4 4.4 0 0 1 18 19Z"/></symbol>
   <symbol id="folder-icon" viewBox="0 0 24 24"><path d="M2 7V6a2 2 0 0 1 2-2h5l3 3h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7Zm0 3h20"/></symbol>
   <symbol id="reload" viewBox="0 0 24 24"><path d="M21 4v6h-6m6 0a9 9 0 1 0-.8 6"/></symbol>
   <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
-  <symbol id="tray" viewBox="0 0 24 24"><path d="M2 14 6 5h12l4 9v5H2v-5Zm0 0h6q4 6 8 0h6"/></symbol>
   <symbol id="grid" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></symbol>
-  <symbol id="history-icon" viewBox="0 0 24 24"><path d="M3 5v6h6M3 11a9 9 0 1 1 2 7M12 7v5l4 2"/></symbol>
   <symbol id="sliders" viewBox="0 0 24 24"><path d="M3 7h3m4 0h11M3 17h11m4 0h3"/><circle cx="8" cy="7" r="2"/><circle cx="16" cy="17" r="2"/></symbol>
   <symbol id="lookup" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
   <symbol id="menu-icon" viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18"/></symbol>
-  <symbol id="save-icon" viewBox="0 0 24 24"><path d="M4 3h12l5 5v13H3V3zM7 3v6h9V3M7 21v-8h10v8"/></symbol>
-  <symbol id="chev" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+  <symbol id="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="close-icon" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
   <symbol id="tg-forward-icon" viewBox="0 0 24 24"><path d="M3 18v-2c0-4 2-7 8-7h3V4l7 7-7 7v-5h-3c-4 0-6 1-8 5Z"/></symbol>
-  <symbol id="tg-shield" viewBox="0 0 24 24"><path d="M12 2 4 5v6c0 5 4 9 8 11 4-2 8-6 8-11V5Z"/><path d="m9 12 2 2 4-5"/></symbol>
-  <symbol id="tg-terminal" viewBox="0 0 24 24"><path d="m4 5 7 7-7 7m9 0h7"/></symbol>
   <symbol id="tg-plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
 </svg>
-<button id="shade" aria-label="关闭导航" hidden></button>
-<div id="rail">
-  <a class="brand" href="#home" aria-label="云递工作台"><svg viewBox="0 0 40 36" aria-hidden="true"><path fill="#2356dd" d="M10 31a9 9 0 0 1-2-17.8 12 12 0 0 1 23.5 1A8.5 8.5 0 0 1 30 31Z"/><path fill="white" d="m8 20 21-9-8 17-3-6 7-7-9 6Z"/></svg>云递</a>
-  <nav>
-    <details open><summary>系统工具</summary>
-      <a href="#home" data-tags="新建任务 磁力 ed2k 链接转存 离线下载"><svg><use href="#grid"/></svg>工作台</a>
-      <a href="#history" data-tags="历史 状态 失败"><svg><use href="#history-icon"/></svg>任务记录</a>
-      <a href="#settings" data-tags="设置 配置"><svg><use href="#sliders"/></svg>接入设置</a>
-      <a href="#admin" data-tags="登录 账号 管理员 用户名 密码 退出"><svg aria-hidden="true"><use href="#tg-shield"/></svg>账号设置</a>
-    </details>
-    <details open><summary>115 网盘</summary>
-      <a href="#account" data-tags="CK Cookie 登录"><svg><use href="#cloud"/></svg>115 账号配置</a>
-      <a href="#directory" data-tags="CID 文件夹 目录 ID 关键词 分流 115 分享 ED2K 磁力链"><svg><use href="#folder-icon"/></svg>保存目录</a>
-    </details>
-    <details open><summary>Telegram</summary>
-      <a href="#monitor" data-tags="Telegram 个人号 二维码 登录 频道 监听 白名单 黑名单 命令头"><svg><use href="#tg-forward-icon"/></svg>万能转发与 TG API</a>
-      <a href="#telegram" data-tags="TG Token 机器人 用户 ID"><svg><use href="#plane"/></svg>Bot 配置</a>
-    </details>
+
+<button id="shade" type="button" aria-label="关闭导航" tabindex="-1" hidden></button>
+<aside id="rail">
+  <a class="brand" href="#home" aria-label="云递工作台">
+    <svg viewBox="0 0 40 36" aria-hidden="true"><path fill="currentColor" stroke="none" d="M10 31a9 9 0 0 1-2-17.8 12 12 0 0 1 23.5 1A8.5 8.5 0 0 1 30 31Z"/><path fill="#0b1017" stroke="none" d="m8 20 21-9-8 17-3-6 7-7-9 6Z"/></svg>
+    云递
+  </a>
+  <nav aria-label="主导航">
+    <a href="#home" aria-current="page"><svg aria-hidden="true"><use href="#grid"/></svg>工作台</a>
+    <a href="#monitor"><svg aria-hidden="true"><use href="#tg-forward-icon"/></svg>万能转发</a>
+    <a href="#settings"><svg aria-hidden="true"><use href="#sliders"/></svg>设置</a>
   </nav>
-  <button id="refresh"><svg><use href="#reload"/></svg>刷新状态</button>
-</div>
+</aside>
+
 <header class="bar">
-  <button id="menu" aria-expanded="false" aria-controls="rail" aria-label="打开导航"><svg><use href="#menu-icon"/></svg></button>
-  <h1 id="title">工作台</h1>
-  <div class="search"><svg><use href="#lookup"/></svg><input id="query" type="search" aria-label="搜索功能" placeholder="搜索功能或配置项" autocomplete="off"><kbd>Ctrl K</kbd><div id="results" hidden></div></div>
-  <button id="action" class="primary"><svg><use href="#sliders"/></svg><span>接入设置</span></button>
-</header>
-<main class="wrap">
-  <div id="error" role="alert" hidden></div>
-  <div id="home">
-    <section class="workspace">
-      <form id="submit" autocomplete="off">
-        <h2><label for="text">新建任务</label></h2>
-        <p>支持 115 分享链接、磁力链接和 ed2k，多个链接请分行粘贴。</p>
-        <textarea id="text" rows="5" required spellcheck="false" placeholder="粘贴链接或包含链接的消息…"></textarea>
-        <div class="actions"><a class="destination" href="#directory"><svg><use href="#folder-icon"/></svg><span id="destination">保存目录与关键词分流</span></a>
-          <button id="send" class="primary" disabled><svg><use href="#plane"/></svg>提交任务</button></div>
-      </form>
-      <aside>
-        <div class="row"><h2>接入状态</h2><a href="#settings">管理 <svg><use href="#arrow"/></svg></a></div>
-        <svg viewBox="0 0 280 72" class="route" aria-hidden="true">
-          <path d="M39 43C80 60 102 7 134 14c24 5 4 31-9 21-20-16 45-25 77-2q15 10 36 2" stroke-dasharray="4 6" stroke-width="1.6"/>
-          <path d="M211 32l5 7-8 3"/><circle cx="29" cy="42" r="24"/><circle cx="250" cy="33" r="24"/>
-          <use href="#plane" x="14" y="27" width="30" height="30"/><use href="#cloud" x="234" y="17" width="32" height="32"/>
-        </svg>
-        <div class="row service">115 网盘 <span id="driveState">读取中</span></div>
-        <div class="row service">Telegram Bot <span id="botState">读取中</span></div>
-        <p id="hint"></p>
-      </aside>
-    </section>
-    <section class="history">
-      <div class="row"><h2>任务记录</h2><select id="filter" aria-label="按任务状态筛选"><option value="">全部状态</option><option value="pending">处理中</option><option value="success">成功</option><option value="failed">失败</option></select></div>
-      <table><thead><tr><th>本地时间</th><th>类型</th><th>来源</th><th>状态</th><th>处理结果</th></tr></thead><tbody id="tasks"></tbody></table>
-      <div class="empty"><svg><use href="#tray"/></svg><span id="emptyText">正在读取任务记录…</span></div>
-    </section>
-  </div>
-  <div id="settings" hidden>
-    <div class="settings">
-      <details id="account"><summary><svg><use href="#cloud"/></svg><span><b>115 账号配置</b><small>使用 115 Cookie 登录，接收分享文件并提交离线任务。</small></span><i><svg><use href="#chev"/></svg></i></summary>
-        <div><div class="row account"><strong id="driveName">读取中</strong><button class="remove" data-service="drive" hidden>断开连接</button></div>
-          <form id="drive" autocomplete="off" hidden><label for="cookie">115 Cookie</label><input id="cookie" type="password" autocomplete="new-password" required placeholder="粘贴 115 Cookie"><button class="primary">连接 115 网盘</button></form></div>
-      </details>
-      <details id="telegram"><summary><svg><use href="#plane"/></svg><span><b>Telegram Bot 配置</b><small>绑定个人用户 ID 和 Bot Token，仅处理该用户发来的私聊链接。</small></span><i><svg><use href="#chev"/></svg></i></summary>
-        <div><div class="row account"><strong id="botName">读取中</strong><button class="remove" data-service="bot" hidden>断开连接</button></div><p id="botInfo"></p>
-          <form id="bot" autocomplete="off" hidden><label for="owner">Telegram 用户 ID</label><input id="owner" inputmode="numeric" pattern="[0-9]+" required placeholder="你的数字 ID，不是用户名"><label for="token">Bot Token</label><input id="token" type="password" autocomplete="new-password" required placeholder="粘贴 BotFather 提供的 Token"><button class="primary">连接机器人</button></form></div>
-      </details>
+  <div class="bar-inner">
+    <button id="menu" type="button" class="icon-button" aria-expanded="false" aria-controls="rail" aria-label="打开导航"><svg aria-hidden="true"><use href="#menu-icon"/></svg></button>
+    <h1 id="title" tabindex="-1">工作台</h1>
+    <div class="search">
+      <svg aria-hidden="true"><use href="#lookup"/></svg>
+      <input id="query" type="search" aria-label="搜索功能" aria-controls="results" aria-keyshortcuts="Control+K Meta+K" placeholder="搜索功能" autocomplete="off">
+      <kbd aria-hidden="true">Ctrl K</kbd>
+      <div id="results" aria-label="搜索结果" hidden></div>
     </div>
-    <p id="storageMode">请仅通过本机或可信的 HTTPS 连接提交凭据。</p>
+    <button id="refresh" type="button" class="icon-button" title="刷新状态" aria-label="刷新状态"><svg aria-hidden="true"><use href="#reload"/></svg></button>
   </div>
-  <div id="admin" hidden>
-    <section class="admin-card" aria-labelledby="admin-heading">
-      <h2 id="admin-heading">登录凭据</h2>
-      <div id="admin-status" class="admin-status" role="status"></div>
-      <form id="admin-form" method="post" action="/api/admin" novalidate>
-        <fieldset id="admin-fields" aria-labelledby="admin-heading" disabled>
-          <div class="admin-field">
-            <label for="admin-username">用户名</label>
-            <input id="admin-username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
-          </div>
-          <div class="admin-field">
-            <label for="admin-current-password">当前密码</label>
-            <input id="admin-current-password" name="current_password" type="password" autocomplete="current-password" required>
-          </div>
-          <div class="admin-field">
-            <label for="admin-new-password">新密码</label>
-            <input id="admin-new-password" name="new_password" type="password" autocomplete="new-password" aria-describedby="admin-password-hint">
-            <small id="admin-password-hint">留空不修改密码。</small>
-          </div>
-          <div class="admin-field">
-            <label for="admin-confirm-password">确认新密码</label>
-            <input id="admin-confirm-password" type="password" autocomplete="new-password">
-          </div>
-        </fieldset>
-        <div id="admin-error" class="admin-error" role="alert"></div>
-        <div class="admin-form-actions">
-          <button id="admin-save" class="primary" type="submit" disabled><svg aria-hidden="true"><use href="#save-icon"/></svg><span>保存修改</span></button>
-          <button id="admin-retry" type="button" hidden>重新读取</button>
-          <small>保存后，其他会话需要重新登录。</small>
-        </div>
-      </form>
-      <section class="admin-session" aria-labelledby="admin-session-heading">
-        <div>
-          <h2 id="admin-session-heading">当前会话</h2>
-          <p>退出此浏览器中的云递账号。</p>
-        </div>
-        <button id="admin-logout" type="button">退出登录</button>
-      </section>
-    </section>
-  </div>
-  <div id="directory" hidden>
-    <p class="route-info">先匹配每条链接所在行和文件名，再匹配消息的公共说明。普通关键词不区分大小写，同一级按顺序取第一条命中规则，未命中则使用该类型的默认目录。CID 填 0 表示根目录。</p>
-    <div id="routingError" role="alert" hidden></div>
-    <form id="routingForm" autocomplete="off" novalidate>
-      <div id="routingGroups" class="settings"></div>
-      <div class="row route-footer"><p id="routingStatus" role="status">正在读取目录配置…</p><button id="routingSave" class="primary" disabled><svg><use href="#save-icon"/></svg>保存修改</button></div>
+</header>
+
+<main class="wrap">
+  <div id="error" class="inline-error" role="alert" hidden></div>
+  <section id="home" aria-labelledby="title">
+    <div class="status-strip" aria-label="接入状态">
+      <a href="#account"><span>115</span><span id="driveState" class="state" data-tone="neutral">读取中</span></a>
+      <a href="#telegram"><span>Bot</span><span id="botState" class="state" data-tone="neutral">读取中</span></a>
+      <a href="#tgLogin"><span>个人账号</span><span id="tgState" class="state" data-tone="neutral">读取中</span></a>
+    </div>
+
+    <form id="submit" class="task-composer" autocomplete="off" method="post" action="/api/submit">
+      <div class="composer-head"><h2><label for="text">提交链接</label></h2><a href="#directory">保存目录</a></div>
+      <div class="composer-controls">
+        <textarea id="text" rows="2" required spellcheck="false" aria-describedby="submit-types" placeholder="粘贴链接或包含链接的消息"></textarea>
+        <button id="send" class="primary" disabled>提交</button>
+      </div>
+      <div class="composer-foot"><p id="submit-types">115 分享、磁力、ED2K、Telegraph · 多条链接可分行粘贴</p><a id="hint" href="#account" hidden>连接 115 后可提交</a></div>
     </form>
-    <template id="routingGroup">
-      <details open>
-        <summary><svg><use href="#folder-icon"/></svg><span><b></b><small></small></span><i><svg><use href="#chev"/></svg></i></summary>
-        <div>
-          <label>默认目录 CID<input class="route-default" name="folder" inputmode="numeric" pattern="0|[1-9][0-9]{0,19}" required placeholder="填写 115 目录 ID"></label>
-          <button class="route-browse" type="button"><svg><use href="#folder-icon"/></svg>选择 115 目录</button>
-          <div class="route-rules"></div>
-          <button class="route-add" type="button"><svg><use href="#tg-plus"/></svg>添加分流规则</button>
-        </div>
-      </details>
-    </template>
-    <template id="routingRule">
-      <div class="route-rule">
-        <input name="keyword" aria-label="关键词" required placeholder="普通关键词">
-        <input name="folder" aria-label="规则目录 CID" inputmode="numeric" pattern="0|[1-9][0-9]{0,19}" required placeholder="目录 CID">
-        <button class="route-browse" type="button">选择目录</button>
-        <div class="route-order">
-          <button class="route-up" type="button" title="上移" aria-label="上移"><svg><use href="#arrow"/></svg></button>
-          <button class="route-down" type="button" title="下移" aria-label="下移"><svg><use href="#arrow"/></svg></button>
-          <button class="route-delete" type="button" title="删除" aria-label="删除"><svg><use href="#tg-plus"/></svg></button>
+
+    <section id="history" class="history" aria-labelledby="history-heading">
+      <div class="section-head"><h2 id="history-heading" tabindex="-1">最近任务</h2><select id="filter" aria-label="按任务状态筛选"><option value="">全部状态</option><option value="pending">处理中</option><option value="success">成功</option><option value="failed">失败</option></select></div>
+      <table aria-labelledby="history-heading"><thead><tr><th scope="col">时间</th><th scope="col">类型</th><th scope="col">状态</th><th scope="col">处理结果</th></tr></thead><tbody id="tasks"></tbody></table>
+      <p id="emptyText" class="empty-line">正在读取任务记录…</p>
+      <button id="showAll" type="button" class="quiet show-all" aria-expanded="false" aria-controls="tasks" hidden><span>查看全部</span><svg aria-hidden="true"><use href="#chev"/></svg></button>
+    </section>
+  </section>
+
+  <section id="monitor" aria-labelledby="title" hidden>
+    <div id="tgWarning" class="session-line" role="status">
+      <p id="tgWarningMessage" class="state" data-tone="neutral">正在读取个人账号状态…</p>
+      <button type="button" id="tgRelogin" class="quiet" hidden>重新登录</button>
+    </div>
+    <p id="tgError" class="inline-error" role="alert" hidden></p>
+    <div class="listen-line">
+      <div><h2>频道监听</h2><p id="tgStatus">正在读取监听状态…</p></div>
+      <label class="switch-control"><span class="visually-hidden">频道监听总开关</span><input type="checkbox" role="switch" class="switch" id="tgEnabled" disabled></label>
+    </div>
+    <section class="forward-rules" aria-labelledby="rules-heading">
+      <div class="section-head">
+        <div class="heading-count"><h2 id="rules-heading" tabindex="-1">转发规则</h2><span id="tgCount" class="muted"></span></div>
+        <div class="section-tools">
+          <button id="tgAdd" type="button" class="quiet" disabled><svg aria-hidden="true"><use href="#tg-plus"/></svg>普通规则</button>
+          <button id="tgAddCommand" type="button" class="quiet" disabled><svg aria-hidden="true"><use href="#tg-plus"/></svg>命令头规则</button>
         </div>
       </div>
-    </template>
-    <dialog id="folderPicker" aria-labelledby="folderTitle">
-      <h2 id="folderTitle">选择 115 目录</h2>
-      <div id="folderPath" aria-label="当前路径"></div>
-      <div id="folderScroll"><div id="folderList"></div><button id="folderMore" hidden>加载更多</button></div>
-      <p id="folderMessage" role="status"></p>
-      <div class="actions"><button id="folderCancel">取消</button><button class="primary" id="folderChoose" disabled>选择当前目录</button></div>
-    </dialog>
-  </div>
-  <div id="monitor" hidden>
-    <div id="tgError" role="alert" hidden></div>
-    <div class="settings">
-      <details id="tgLogin">
-        <summary><svg><use href="#tg-shield"/></svg><span><b>Telegram API 登录信息</b><small id="tgPhase">正在读取个人账号状态…</small></span><i><svg><use href="#chev"/></svg></i></summary>
-        <div>
-          <form id="tgCredentials" autocomplete="off">
-            <div class="login-choice" role="group" aria-label="登录方式">
-              <button type="button" id="tgByPhone" aria-pressed="true">手机号登录</button>
-              <button type="button" id="tgByQr" aria-pressed="false">扫码登录</button>
-            </div>
-            <p>两种方式都需要 <a href="https://my.telegram.org/apps" target="_blank" rel="noopener noreferrer">Telegram 开发者平台</a> 的个人 API 凭据。验证码和两步验证密码不会保存。</p>
-            <div class="tg-grid">
-              <label>API ID<input id="tgApiId" type="password" autocomplete="new-password" required inputmode="numeric" pattern="[1-9][0-9]*" placeholder="数字 API ID"></label>
-              <label>API Hash<input id="tgApiHash" type="password" autocomplete="new-password" required placeholder="填写 API Hash"></label>
-            </div>
-            <label id="tgPhoneField">手机号（含国际区号）<input id="tgPhone" type="tel" required autocomplete="off" placeholder="+86 后接手机号" maxlength="32"></label>
-            <button id="tgStart" class="primary">获取验证码</button>
-          </form>
-          <form id="tgCodeForm" autocomplete="off" hidden>
-            <label>Telegram 登录验证码<input id="tgCode" type="text" required inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{4,10}" maxlength="10" placeholder="输入收到的验证码"></label>
-            <button id="tgConfirmCode" class="primary">验证并继续</button>
-          </form>
-          <div id="tgScan" hidden><p>打开手机 Telegram → 设置 → 设备 → 连接桌面设备，扫描二维码。请勿分享二维码。</p></div>
-          <form id="tgTwoFactor" autocomplete="off" hidden>
-            <label>两步验证密码<input id="tgPassword" type="password" required autocomplete="new-password" placeholder="输入 Telegram 两步验证密码"></label>
-            <button id="tgVerify" class="primary">确认登录</button>
-          </form>
-          <div class="row"><p id="tgMessage" role="status"></p><button id="tgStop" hidden>停止登录</button></div>
-          <p id="tgStorage"></p>
-        </div>
-      </details>
-      <details id="tgSwitch">
-        <summary><svg><use href="#sliders"/></svg><span><b>万能转发开关</b><small id="tgStatus">登录个人账号后，开启已配置的频道监听规则。</small></span><i><svg><use href="#chev"/></svg></i></summary>
-        <div>
-          <label class="tg-toggle"><span>启用万能转发</span><input type="checkbox" role="switch" id="tgEnabled" disabled></label>
-          <p>保存修改后生效。未登录也可以保存规则；切换账号后需手动重新开启。</p>
-        </div>
-      </details>
-      <details id="tgConfig">
-        <summary><svg><use href="#tg-terminal"/></svg><span><b>万能转发配置</b><small id="tgCount">设置监听来源、转发目标、白名单与黑名单。</small></span><i><svg><use href="#chev"/></svg></i></summary>
-        <div>
-          <div class="tg-guide"><b>普通转发</b><p>图片随文字发送，视频只发文字。相册仅取首条带文字的消息。关键词和黑名单支持正则，黑名单优先。</p></div>
-          <div id="tgRules"></div>
-          <p id="tgEmpty">还没有规则。添加普通转发卡片后，选择要监听的频道和接收方式。</p>
-          <div class="tg-buttons"><button id="tgAdd"><svg><use href="#tg-plus"/></svg>添加普通转发卡片</button><button id="tgAddCommand"><svg><use href="#tg-plus"/></svg>添加命令头转发</button></div>
-          <div class="row tg-footer"><p id="tgDirty" role="status"></p><button id="tgSave" class="primary" disabled><svg><use href="#save-icon"/></svg>保存修改</button></div>
-        </div>
-      </details>
-    </div>
-    <template id="tgRuleTemplate">
-      <fieldset class="tg-rule">
-        <legend class="tg-heading"></legend>
-        <label class="tg-option tg-active"><span>启用此卡片<small>停用后不再处理该来源的新消息。</small></span><span class="tg-enabled-label"></span><input name="enabled" type="checkbox"></label>
-        <input aria-label="备注" name="name" maxlength="80" placeholder="备注（留空自动命名）">
-        <label><input aria-label="命令头" name="prefix" maxlength="128" placeholder="命令头，例如 /save"></label>
-        <input aria-label="频道 ID" name="source" required placeholder="频道 ID、@用户名或 t.me 链接" spellcheck="false">
-        <small>手填频道原始数字 ID 时，请在前面加 -100。</small>
-        <select class="tg-picker" aria-label="已加入的频道"></select>
-        <input aria-label="目标 ID" name="target" inputmode="numeric" pattern="[1-9][0-9]*" title="请填写正数私聊 ID" placeholder="目标 ID（留空发给自己的 Bot）">
-        <label class="tg-option tg-direct"><input name="direct" type="checkbox">直接交给 115</label>
-        <p class="tg-route" role="status"></p>
-        <input aria-label="关键词正则" name="include" placeholder="关键词正则（留空转发全部）">
-        <input aria-label="黑名单正则" name="exclude" placeholder="黑名单正则（留空不排除）">
-        <label class="tg-option tg-spoiler"><span>防剧透<small>隐藏图片和文字预览，视频只发文字。</small></span><input name="spoiler" type="checkbox"></label>
-        <div class="tg-buttons"><button type="button" class="tg-test">测试转发</button><button type="button" class="tg-delete" aria-label="删除规则" title="删除规则"><svg aria-hidden="true"><use href="#tg-plus"/></svg></button></div>
-      </fieldset>
-    </template>
-  </div>
+      <div id="ruleColumns" class="rule-columns" aria-hidden="true" hidden><span>来源 → 目标</span><span>过滤条件</span><span>开关</span><span></span></div>
+      <ul id="tgRules" class="rule-list"></ul>
+      <p id="tgEmpty" class="empty-line">正在读取规则…</p>
+      <div class="section-actions"><p id="tgDirty" role="status">总开关与规则一起保存。</p><button id="tgSave" type="button" class="primary" disabled>保存修改</button></div>
+    </section>
+  </section>
+
+  <section id="settings" aria-labelledby="title" hidden>
+    <section id="directory" class="settings-section" aria-labelledby="directoryHeading">
+      <div class="section-head"><h2 id="directoryHeading" tabindex="-1">保存目录</h2><span id="routingStatus" class="muted" role="status">正在读取…</span></div>
+      <p id="routingError" class="inline-error" role="alert" hidden></p>
+      <ul id="routingGroups" class="settings-lines"></ul>
+      <button type="button" id="routingRetry" class="quiet" hidden>重新读取</button>
+    </section>
+    <section class="settings-section" aria-labelledby="connectionsHeading">
+      <div class="section-head"><h2 id="connectionsHeading" tabindex="-1">接入</h2><span id="storageMode" class="muted">正在读取…</span></div>
+      <ul class="settings-lines">
+        <li class="setting-row" id="account">
+          <h3 tabindex="-1">115 网盘</h3><span id="driveName" class="setting-value mono">—</span>
+          <span id="driveSettingState" class="state" data-tone="neutral">读取中</span><button id="drive-manage" type="button" class="quiet" disabled>连接</button>
+        </li>
+        <li class="setting-row" id="telegram">
+          <h3 tabindex="-1">Telegram Bot</h3><span id="botName" class="setting-value mono">—</span>
+          <span id="botSettingState" class="state" data-tone="neutral">读取中</span><button id="bot-manage" type="button" class="quiet" disabled>连接</button>
+        </li>
+        <li class="setting-row" id="tgLogin">
+          <h3 tabindex="-1">Telegram 个人账号</h3><span id="tgName" class="setting-value mono">—</span>
+          <span id="tgSettingState" class="state" data-tone="neutral">读取中</span><button id="tgManage" type="button" class="quiet" disabled>登录</button>
+        </li>
+      </ul>
+    </section>
+    <section id="admin" class="settings-section" aria-labelledby="admin-heading">
+      <div class="section-head"><h2 id="admin-heading" tabindex="-1">账号设置</h2></div>
+      <ul class="settings-lines">
+        <li class="setting-row"><h3>管理员</h3><span id="admin-name" class="setting-value">—</span><span id="adminSettingState" class="state" data-tone="neutral">读取中</span><button type="button" id="admin-edit" data-dialog="admin-dialog" class="quiet">编辑</button></li>
+        <li class="setting-row"><h3>当前会话</h3><span class="setting-value muted">此浏览器</span><span class="state" data-tone="success">已登录</span><button id="admin-logout" type="button" class="quiet">退出登录</button></li>
+      </ul>
+    </section>
+  </section>
 </main>
+
+<template id="routingGroup">
+  <li class="setting-row"><h3></h3><span class="route-current setting-value mono"></span><span class="route-summary muted"></span><button class="route-edit quiet" type="button">编辑</button></li>
+</template>
+<template id="routingRule">
+  <div class="route-rule">
+    <label>关键词<input name="keyword" required placeholder="匹配关键词"></label>
+    <label>目标 CID<input class="mono" name="folder" inputmode="numeric" pattern="0|[1-9][0-9]{0,19}" required placeholder="0"></label>
+    <button class="route-browse quiet" type="button">选目录</button>
+    <div class="route-order">
+      <button class="route-up icon-button" type="button" title="上移" aria-label="上移"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+      <button class="route-down icon-button" type="button" title="下移" aria-label="下移"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+      <button class="route-delete icon-button danger-action" type="button" title="删除" aria-label="删除分流规则"><svg aria-hidden="true"><use href="#close-icon"/></svg></button>
+    </div>
+  </div>
+</template>
+<template id="tgRuleTemplate">
+  <li class="tg-rule">
+    <div class="rule-endpoints"><span class="tg-source"></span><svg aria-hidden="true"><use href="#arrow"/></svg><span class="tg-target"></span></div>
+    <span class="tg-filters muted"></span>
+    <label class="switch-control"><input type="checkbox" role="switch" class="switch" name="enabled"></label>
+    <button type="button" class="tg-edit quiet">编辑</button>
+  </li>
+</template>
+
+<dialog id="taskDialog" aria-labelledby="task-dialog-title">
+  <div class="dialog-head"><h2 id="task-dialog-title">处理结果</h2><button data-close type="button" class="icon-button" aria-label="关闭结果"><svg aria-hidden="true"><use href="#close-icon"/></svg></button></div>
+  <div class="dialog-body"><p id="task-dialog-meta" class="muted"></p><p id="task-dialog-result"></p></div>
+</dialog>
+
+<dialog id="routingDialog" aria-labelledby="routing-title">
+  <div class="dialog-head"><h2 id="routing-title">编辑保存目录</h2><button data-close type="button" class="icon-button" aria-label="关闭目录编辑"><svg aria-hidden="true"><use href="#close-icon"/></svg></button></div>
+  <form id="routingForm" class="dialog-body" autocomplete="off" novalidate method="post" action="/api/routing">
+    <div class="field-action"><label>默认目录 CID<input id="route-folder" class="route-default mono" name="folder" inputmode="numeric" pattern="0|[1-9][0-9]{0,19}" required placeholder="0"></label><button class="route-browse quiet" type="button"><svg aria-hidden="true"><use href="#folder-icon"/></svg>选目录</button></div>
+    <p class="muted">CID 为 0 时保存到根目录。</p>
+    <div class="section-head"><h3>关键词分流</h3><button class="route-add quiet" type="button"><svg aria-hidden="true"><use href="#tg-plus"/></svg>添加关键词</button></div>
+    <p class="muted route-help">先匹配链接所在行和文件名，再匹配公共说明。同级按顺序取第一条命中的关键词，不区分大小写。</p>
+    <div id="route-rules"></div>
+    <p id="route-editor-error" class="inline-error" role="alert" hidden></p>
+    <div class="dialog-actions"><button data-close type="button" class="quiet">取消</button><button id="routingSave" class="primary" type="submit">保存目录</button></div>
+  </form>
+</dialog>
+
+<dialog id="folderPicker" aria-labelledby="folderTitle">
+  <div class="dialog-head"><h2 id="folderTitle">选择 115 目录</h2><button data-close type="button" class="icon-button" aria-label="关闭目录选择"><svg aria-hidden="true"><use href="#close-icon"/></svg></button></div>
+  <div class="dialog-body">
+    <div id="folderPath" aria-label="当前路径"></div>
+    <div id="folderScroll"><div id="folderList"></div><button id="folderMore" type="button" class="quiet" hidden>加载更多</button></div>
+    <p id="folderMessage" role="status"></p>
+    <div class="dialog-actions"><button data-close type="button" id="folderCancel" class="quiet">取消</button><button class="primary" type="button" id="folderChoose" disabled>选择当前目录</button></div>
+  </div>
+</dialog>
+
+<dialog id="drive-dialog" data-dialog="account" aria-labelledby="drive-title">
+  <div class="dialog-head"><h2 id="drive-title">115 网盘</h2><button data-close type="button" class="icon-button" aria-label="关闭网盘设置"><svg aria-hidden="true"><use href="#close-icon"/></svg></button></div>
+  <div class="dialog-body">
+    <p id="driveInfo" class="muted"></p>
+    <form id="drive" autocomplete="off" method="post" action="/api/drive" hidden>
+      <label for="cookie">115 Cookie</label><input id="cookie" type="password" autocomplete="new-password" required placeholder="只粘贴 Cookie 的值">
+      <div class="dialog-actions"><button class="primary" type="submit">连接 115</button></div>
+    </form>
+    <div class="dialog-actions"><button type="button" class="quiet danger-action" data-service="drive" hidden>断开连接</button></div>
+  </div>
+</dialog>
+
+<dialog id="bot-dialog" data-dialog="telegram" aria-labelledby="bot-title">
+  <div class="dialog-head"><h2 id="bot-title">Telegram Bot</h2><button data-close type="button" class="icon-button" aria-label="关闭 Bot 设置"><svg aria-hidden="true"><use href="#close-icon"/></svg></button></div>
+  <div class="dialog-body">
+    <p id="botInfo" class="muted"></p>
+    <form id="bot" autocomplete="off" method="post" action="/api/bot" hidden>
+      <label for="owner">Telegram 用户 ID</label><input id="owner" class="mono" inputmode="numeric" pattern="[0-9]+" required placeholder="你的数字 ID，不是用户名">
+      <label for="token">Bot Token</label><input id="token" type="password" autocomplete="new-password" required placeholder="BotFather 提供的 Token">
+      <div class="dialog-actions"><button class="primary" type="submit">连接 Bot</button></div>
+    </form>
+    <div class="dialog-actions"><button type="button" class="quiet danger-action" data-service="bot" hidden>断开连接</button></div>
+  </div>
+</dialog>
+
+<dialog id="tgLoginDialog" data-dialog="tgLogin" aria-labelledby="tg-login-title">
+  <div class="dialog-head"><h2 id="tg-login-title">Telegram 个人账号</h2><button data-close type="button" class="icon-button" aria-label="关闭个人账号设置"><svg aria-hidden="true"><use href="#close-icon"/></svg></button></div>
+  <div class="dialog-body">
+    <p id="tgPhase" role="status" class="state" data-tone="neutral">正在读取个人账号状态…</p>
+    <p id="tgMessage" class="muted"></p>
+    <form id="tgCredentials" autocomplete="off" method="post" action="/api/tg-start" hidden>
+      <div class="login-choice" role="group" aria-label="登录方式"><button type="button" id="tgByPhone" aria-pressed="true">手机号登录</button><button type="button" id="tgByQr" aria-pressed="false">扫码登录</button></div>
+      <p class="muted">两种方式均需 <a href="https://my.telegram.org/apps" target="_blank" rel="noopener noreferrer">Telegram 开发者平台</a>的 API 凭据。验证码和两步验证密码不会保存。</p>
+      <div class="field-grid">
+        <label>API ID<input id="tgApiId" class="mono" type="password" autocomplete="new-password" required inputmode="numeric" pattern="[1-9][0-9]*" placeholder="数字 API ID"></label>
+        <label>API Hash<input id="tgApiHash" class="mono" type="password" autocomplete="new-password" required placeholder="填写 API Hash"></label>
+      </div>
+      <label id="tgPhoneField">手机号（含国际区号）<input id="tgPhone" class="mono" type="tel" required autocomplete="off" placeholder="+86 后接手机号" maxlength="32"></label>
+      <div class="dialog-actions"><button id="tgStart" class="primary" type="submit">获取验证码</button></div>
+    </form>
+    <form id="tgCodeForm" autocomplete="off" method="post" action="/api/tg-code" hidden>
+      <label>Telegram 登录验证码<input id="tgCode" class="mono" required inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{4,10}" maxlength="10"></label>
+      <div class="dialog-actions"><button id="tgConfirmCode" class="primary" type="submit">验证并继续</button></div>
+    </form>
+    <div id="tgScan" hidden><p class="muted">手机 Telegram → 设置 → 设备 → 连接桌面设备。请勿分享二维码。</p></div>
+    <form id="tgTwoFactor" autocomplete="off" method="post" action="/api/tg-password" hidden>
+      <label>两步验证密码<input id="tgPassword" type="password" required autocomplete="new-password"></label>
+      <div class="dialog-actions"><button id="tgVerify" class="primary" type="submit">确认登录</button></div>
+    </form>
+    <p id="tgLoginError" class="inline-error" role="alert" hidden></p>
+    <div class="session-footer"><p id="tgStorage" class="muted"></p><button type="button" id="tgStop" class="quiet danger-action" hidden>断开连接</button></div>
+  </div>
+</dialog>
+
+<dialog id="ruleEditor" aria-labelledby="rule-editor-title">
+  <div class="dialog-head"><h2 id="rule-editor-title">编辑转发规则</h2><button data-close type="button" class="icon-button" aria-label="关闭规则编辑"><svg aria-hidden="true"><use href="#close-icon"/></svg></button></div>
+  <form id="ruleForm" class="dialog-body" autocomplete="off" novalidate method="post" action="/api/tg-rules">
+    <fieldset id="ruleFields" class="field-stack">
+      <label>备注<input name="name" maxlength="80" placeholder="可选"></label>
+      <label>来源<input class="mono" name="source" required placeholder="会话 ID、@用户名或 t.me 链接" spellcheck="false"></label>
+      <label>已加入的频道<select class="tg-picker" aria-label="已加入的频道"></select></label>
+      <p class="muted">手填频道时，请使用列表中带 -100 的完整 ID。</p>
+      <label class="check-line"><input name="direct" type="checkbox">直接交给 115</label>
+      <label>目标私聊 ID<input class="mono" name="target" inputmode="numeric" pattern="[1-9][0-9]*" placeholder="留空发给自己的 Bot"></label>
+      <label>命令头<input class="mono" name="prefix" maxlength="128" placeholder="例如 /save"></label>
+      <p class="tg-route muted" role="status"></p>
+      <div class="field-grid">
+        <label>白名单正则<input class="mono" name="include" placeholder="留空转发全部"></label>
+        <label>黑名单正则<input class="mono" name="exclude" placeholder="留空不排除"></label>
+      </div>
+      <p class="muted">黑名单优先。图片可随文字转发；视频只发文字，相册取首条带文字的消息。</p>
+      <label class="check-line"><input name="spoiler" type="checkbox">防剧透</label>
+    </fieldset>
+    <div class="dialog-actions rule-editor-actions">
+      <button type="button" class="tg-delete quiet danger-action" hidden>删除规则</button>
+      <button type="button" class="tg-test quiet">测试转发</button>
+      <button type="submit" class="primary" id="ruleApply">应用到草稿</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="admin-dialog" data-dialog="admin" aria-labelledby="admin-dialog-title">
+  <div class="dialog-head"><h2 id="admin-dialog-title">编辑管理员账号</h2><button data-close type="button" class="icon-button" aria-label="关闭账号设置"><svg aria-hidden="true"><use href="#close-icon"/></svg></button></div>
+  <form id="admin-form" class="dialog-body" method="post" action="/api/admin" novalidate>
+    <p id="admin-status" role="status" class="muted"></p>
+    <fieldset id="admin-fields" class="field-stack" disabled>
+      <label>用户名<input id="admin-username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+      <label>当前密码<input id="admin-current-password" name="current_password" type="password" autocomplete="current-password" required></label>
+      <label>新密码<input id="admin-new-password" name="new_password" type="password" autocomplete="new-password" aria-describedby="admin-password-hint"></label>
+      <label>确认新密码<input id="admin-confirm-password" type="password" autocomplete="new-password"></label>
+      <small class="muted" id="admin-password-hint">留空不修改密码。</small>
+    </fieldset>
+    <p id="admin-error" class="inline-error" role="alert" hidden></p>
+    <p class="muted">保存后，其他浏览器会话需要重新登录。</p>
+    <div class="dialog-actions"><button id="admin-retry" class="quiet" type="button" hidden>重新读取</button><button id="admin-save" class="primary" type="submit" disabled>保存账号</button></div>
+  </form>
+</dialog>
+
 <div id="notice" role="status" hidden></div>
-</body></html>
+</body>
+</html>
