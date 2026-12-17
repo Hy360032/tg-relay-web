@@ -2,6 +2,8 @@ import hashlib
 import os
 import secrets
 import sqlite3
+import subprocess
+import sys
 import tempfile
 import time
 import unittest
@@ -97,6 +99,30 @@ class AdminIntegration(unittest.TestCase):
                 self.assertEqual(db.execute('SELECT folder FROM config').fetchone(), ('98765',))
             self.assertEqual(client.get('/api/admin').status_code, 401)
             log_in(client, ('recovered', replacement))
+
+    def test_password_has_no_length_or_composition_rule(self):
+        with patch.dict(os.environ, ADMIN_PASSWORD='x'), TestClient(app) as client:
+            log_in(client, (self.credential[0], 'x'))
+            changed = ' ' + '云🚀' * 140 + '\t '
+            self.assertEqual(client.post('/api/admin', headers={'X-Relay': '1'}, json={
+                'username': self.credential[0], 'current_password': 'x', 'new_password': changed,
+            }).status_code, 200)
+            client.cookies.clear()
+            log_in(client, (self.credential[0], changed))
+
+    def test_console_reads_full_password_and_refuses_empty(self):
+        with TestClient(app) as client:
+            log_in(client, self.credential)
+            for value, valid in [('', False), ('短', True), ('!' * 300 + ' ', True)]:
+                result = subprocess.run([sys.executable, '-B', '-m', 'admin_auth', 'reset'],
+                    input=value + '\n', encoding='utf-8', capture_output=True,
+                    env=dict(os.environ, PYTHONUTF8='1'), timeout=12)
+                self.assertEqual(result.returncode == 0, valid)
+                if valid:
+                    self.assertEqual(client.get('/api/admin').status_code, 401)
+                    log_in(client, (self.credential[0], value))
+                else:
+                    self.assertEqual(client.get('/api/admin').status_code, 200)
 
     def test_rate_limit_and_session_expiry(self):
         with TestClient(app) as client:
