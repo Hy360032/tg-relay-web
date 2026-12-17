@@ -37,6 +37,8 @@ def main():
     args = sys.argv[1:]
     if args and os.path.basename(args[0]) in ("python", "python3"):
         args = args[1:]
+    if os.path.exists("/tls/cert.pem") and os.path.exists("/tls/key.pem"):
+        args += ["--ssl-keyfile", "/tls/key.pem", "--ssl-certfile", "/tls/cert.pem"]
     os.execvp(sys.executable, [sys.executable, *args])
 
 
