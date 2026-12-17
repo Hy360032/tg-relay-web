@@ -75,12 +75,14 @@ ssh -N -L 18115:127.0.0.1:18115 用户名@NAS地址
 | 变量 | 默认值 | 用途 |
 | --- | --- | --- |
 | `ADMIN_USERNAME` | `admin` | 首次创建管理员的用户名 |
-| `ADMIN_PASSWORD` | 空 | 初始密码，12 至 256 个字符 |
+| `ADMIN_PASSWORD` | 空 | 首次创建管理员时填写，不能为空 |
 | `ADMIN_SHA256` | 空 | 可选的旧版管理员密码摘要，仅在未设置初始密码时使用 |
 | `BIND_IP` | `127.0.0.1` | NAS 监听地址 |
-| `WEB_PORT` | `18115` | NAS 对外端口，容器端口固定为 `8080` |
+| `WEB_PORT` | `18115` | 浏览器访问的 NAS 端口 |
 | `TG_PROXY` | 空 | Telegram 与 Telegraph 的 HTTP 或 SOCKS5 代理 |
 | `ADMIN_COOKIE_SECURE` | `0` | 使用 HTTPS 反代时设为 `1`，使登录 Cookie 只通过 HTTPS 发送 |
+
+端口映射的格式是 `NAS 端口:容器内端口`。默认 `18115:8080` 只占用 NAS 的 `18115`，不占用 NAS 的 `8080` 或 `18080`。如果 `18115` 已被占用，只需将 `WEB_PORT` 改为其他空闲端口，右边的容器内 `8080` 不变。
 
 代理要使用容器可访问的地址。`TG_PROXY` 供 Telegram 和 Telegraph 使用，115 直连。反代时推荐让 Compose 保持本机监听，再设置 HTTPS。新装时保留 `relay-data` 和 `relay-key` 两个命名卷，可避免共享目录权限差异。
 
