@@ -7,5 +7,6 @@
 !tglogin.py
 !vault.py
 !tgrules.py
+!entrypoint.py
 !static/
 !static/**
