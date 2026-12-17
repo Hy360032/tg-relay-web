@@ -2,6 +2,7 @@ name: yundi
 
 services:
   relay-key-init:
+    container_name: yundi-key-init
     image: yundi:latest
     pull_policy: never
     user: "0:0"
@@ -33,6 +34,7 @@ services:
       - no-new-privileges:true
 
   relay:
+    container_name: yundi
     # 从当前目录构建，需同时下载源码和 Dockerfile。
     build:
       context: .
