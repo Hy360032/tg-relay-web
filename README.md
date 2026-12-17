@@ -1,66 +1,119 @@
-<div align="center">
+[![云递](docs/logo.svg)](docs/logo.svg)
 
 # 云递
 
+![Docker Compose](https://img.shields.io/badge/Docker%20Compose-%E5%8D%95%E5%AE%B9%E5%99%A8-2496ED?style=for-the-badge&logo=docker&logoColor=white)
+![Python 3.14](https://img.shields.io/badge/Python-3.14-3776AB?style=for-the-badge&logo=python&logoColor=white)
+![Telegram](https://img.shields.io/badge/Telegram-Bot%20%2B%20%E4%B8%AA%E4%BA%BA%E8%B4%A6%E5%8F%B7-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)
+
 **Telegram → 115 · 链接转存与离线下载**
-
-115 分享 · 磁力 · ED2K · Telegraph 正文
-
-[![Python 3.14](https://img.shields.io/badge/Python-3.14-3776AB?style=flat-square&logo=python&logoColor=white)](#本地测试)
-[![Docker Compose](https://img.shields.io/badge/Docker%20Compose-单容器-2496ED?style=flat-square&logo=docker&logoColor=white)](docs/deploy.md)
-[![Telegram](https://img.shields.io/badge/Telegram-Bot%20%2B%20个人账号-26A5E4?style=flat-square&logo=telegram&logoColor=white)](#三个入口)
 
 [完整部署教程](docs/deploy.md) · [Compose 配置](compose.yaml) · [启动脚本](deploy.sh)
 
-<img src="docs/home.png" alt="云递工作台" width="820">
+云递是一个通过 Docker 自部署的 Telegram 链接转存工具。把 Telegram 里看到的 115 分享、磁力链接和 ED2K 文件链接，交给 115 的分享转存或离线下载。支持工作台、Bot 私聊和个人账号频道监听三种入口，三种入口共用同一套保存目录与关键词分流。程序本身不下载文件到 NAS。
 
-</div>
+## 功能概览
 
-把 Telegram 里看到的 115 分享、磁力链接和 ED2K 文件链接，交给 115 的分享转存或离线下载。程序本身不下载文件到 NAS。
+| 功能 | 可以做什么 |
+| --- | --- |
+| 工作台 | 粘贴一条或多条链接并提交，查看最近任务的时间、类型、状态与处理结果，可按状态筛选。 |
+| Telegram Bot 私聊 | 把带链接的文字或图片说明发给自己的 Bot，按识别顺序回执；仅接受所配置用户的私聊。 |
+| 个人账号 · 频道监听 | 登录 Telegram 个人账号，监听已加入的频道和群组，按转发规则自动处理消息。 |
+| 转发规则 | 每条规则含来源、目标、过滤条件与命令头：可转发给自己的 Bot、其他私聊，或直接交给 115。支持白名单 / 黑名单正则、命令头、防剧透。 |
+| Telegraph 文章 | 读取 Telegraph 正文、隐藏超链接和 Telegram 实际传入的 URL 按钮里的 115、磁力、ED2K 链接；支持 telegra.ph、graph.org、te.legra.ph 与 t.me/iv 即时预览。 |
+| 按关键词分流 | 115 分享、ED2K、磁力三类各有默认目录和有序关键词规则，先匹配链接所在行和文件名，同级取第一条。 |
+| 保存目录 | 三类目录可分别编辑默认 CID，并用 115 目录选择器逐级选文件夹。 |
+| 加密保存 | AES-256-GCM 加密保存 115 CK、Bot Token、Telegram API 凭据与登录会话；密钥在独立的 relay-key 卷。 |
+| 任务记录 | 最近 500 条脱敏历史；界面显示最近 100 条，网页一次最多 30 条。 |
+| 账号与登录 | 管理员用户名、密码、退出登录；登录页可勾选「记住密码」，凭证存在当前浏览器本地。 |
+| 单容器部署 | 一个 compose 文件、一个 yundi 容器就能跑；首次启动自动生成凭据密钥，有 tls 证书时自动 HTTPS。 |
 
-## 三个入口
+## 支持的入口
 
-| 入口 | 怎么用 | 需要 |
-| --- | --- | --- |
-| **工作台** | 浏览器粘贴链接，查看最近任务 | 管理员账号 |
-| **Telegram Bot 私聊** | 把链接发给自己的 Bot | Bot Token、你的 Telegram 数字 ID |
-| **个人账号 · 频道监听** | 监听频道/群组，按规则自动转发 | API ID、API Hash（仅这一项需要） |
+| 入口 | 主要能力 |
+| --- | --- |
+| 工作台 | 一次粘贴多条链接，最近任务与处理结果一页查看 |
+| Telegram Bot 私聊 | 文字、图片说明与 Telegraph 链接，按识别顺序回执 |
+| 个人账号 · 频道监听 | 频道/群组监听，转发规则与自动转发 |
 
-三种入口共用同一套目录与关键词分流。115 分享走分享转存；磁力、ed2k 文件链接走 115 离线任务。
+## 界面预览
 
-```text
-Telegram Bot 私聊 ─┐
-工作台（网页）      ─┼──► 云递 ──► 115 分享转存 / 115 离线下载
-个人账号频道监听 ─┘
+以下为浅色主题前端截图，点击图片可查看大图。
+
+### 工作台
+
+[![云递工作台](docs/home.png)](docs/home.png)
+
+### 万能转发
+
+[![云递万能转发](docs/rules.png)](docs/rules.png)
+
+### 设置
+
+[![云递设置](docs/settings.png)](docs/settings.png)
+
+### 登录
+
+[![云递登录](docs/login.png)](docs/login.png)
+
+## Docker Compose 部署
+
+### 1. 准备目录
+
+准备一台可以运行 Docker 的 NAS 或 Linux 设备，安装 Docker Engine 和 Docker Compose v2。首次构建需要访问 Docker Hub 和 PyPI。
+
+```bash
+git clone https://github.com/Hy360032/tg-relay-web.git
+cd tg-relay-web
 ```
 
-## 快速开始
+### 2. 设置初始账号
 
-下载完整源码，进入 `compose.yaml` 所在目录。在 Compose 项目变量中设置首次登录用的 `ADMIN_USERNAME` 和 `ADMIN_PASSWORD`，然后构建并启动：
+在 `compose.yaml` 同目录新建 `.env`，填入首次登录用的管理员账号和密码（或在 Compose 项目变量中设置）：
+
+```dotenv
+ADMIN_USERNAME=admin
+ADMIN_PASSWORD=换成你自己的密码
+```
+
+也可以 `bash deploy.sh` 交互设置初始密码。Compose 的初始账号只在数据库尚无管理员时使用，之后以后台保存的账号为准。
+
+### 3. 启动与访问
 
 ```bash
 docker compose up -d --build --wait
+docker compose ps -a
+curl -fsS http://127.0.0.1:18115/healthz
 ```
 
-也可以 `bash deploy.sh` 交互设置初始密码（默认用户名 `admin`）。首次登录后，在「设置 → 账号设置」修改用户名或密码；以后以后台保存的账号为准。
-
-默认只监听部署主机 `127.0.0.1:18115`，同机浏览器打开 <http://127.0.0.1:18115>。远程可走 SSH 隧道：
+在浏览器打开 `http://127.0.0.1:18115` 登录。默认只监听部署主机；远程可建 SSH 隧道后访问同一地址：
 
 ```bash
 ssh -N -L 18115:127.0.0.1:18115 用户名@NAS地址
 ```
 
-一个 compose 文件、一个 `yundi` 容器就能跑：首次启动自动生成凭据密钥；部署目录有 `tls/key.pem` 和 `tls/cert.pem` 时会自动启用 HTTPS。`WEB_PORT` 调整宿主机端口，`TG_PROXY` 设置 Telegram 与 Telegraph 代理，跨设备用 HTTPS 反代时设 `ADMIN_COOKIE_SECURE=1`。更多变量见 [Compose 部署教程](docs/deploy.md#5-nas-常用设置)。一个 Bot 只需运行一个长轮询实例；若已在其他程序或 Webhook 中使用，先处理原来的配置。
+一个 compose 文件、一个 `yundi` 容器就能跑：首次启动自动生成凭据密钥；部署目录有 `tls/key.pem` 和 `tls/cert.pem` 时自动启用 HTTPS。`/healthz` 返回 `ok` 表示进程与任务消费者正常，不表示外部账号在线。
 
-## 接入与验收
+| 配置 | 填写说明 |
+| --- | --- |
+| `ADMIN_USERNAME` / `ADMIN_PASSWORD` | 首次创建管理员的用户名和密码，只在数据库尚无管理员时使用 |
+| `BIND_IP` | NAS 监听地址，默认 `127.0.0.1` |
+| `WEB_PORT` | 浏览器访问的 NAS 端口，默认 `18115` |
+| `TG_PROXY` | Telegram 与 Telegraph 的 HTTP 或 SOCKS5 代理 |
+| `ADMIN_COOKIE_SECURE` | 使用 HTTPS 反代时设为 `1`，登录 Cookie 只通过 HTTPS 发送 |
 
-1. 打开「设置 → 接入」，在 115 网盘一行点「连接」，把自己的有效 115 Cookie 字符串填入 Cookie 框，例如浏览器请求 Cookie 头的值，不含 `Cookie:` 前缀。验证后显示账号 ID。请勿发给他人或粘到聊天中。
-2. 在「设置 → 保存目录」分别编辑 115 分享、ED2K、磁力链三行，在对话框里选文件夹：点击文件夹名进入下一级，点路径返回上级，确认当前目录后保存。也可手填目录 ID，根目录为 `0`。升级后这三类默认沿用原目录。实际写入权限由 115 确认。
-3. 在「工作台」粘贴自己的小型 115 分享链接，提取码用 `?password=abcd` 或紧跟链接写 `提取码: abcd`。核对网盘中实际收到的内容。默认接收顶层全部条目，超过 1000 项或列表不完整则不提交。
-4. 在「设置 → 接入」的 Bot 一行点「管理」，输入 BotFather 提供的 Token 和你自己的 Telegram 数字用户 ID（不是机器人 ID）。仅接受该用户的私聊。给机器人发送带链接的文字、图片说明或带链接的消息；机器人按识别顺序回执。建议先接入 115 再启动 Bot，避免积压消息在未登录时被消费。
-5. 用自己可用的 magnet 和 ed2k 文件链接各测试一条。页面的「成功」指 115 已受理，**不等于下载完成**。是否支持该资源、配额及最终进度请在 115 离线任务列表核实。接口不是 115 服务可用性承诺，遇到风控、登录过期或接口变更可能失败。
+更多变量与说明见 [完整部署教程](docs/deploy.md)。一个 Bot 只需运行一个长轮询实例；若已在其他程序或 Webhook 中使用，先处理原来的配置。
 
-登录页可勾选「记住密码」，凭证只保存在当前浏览器本地。
+## 首次配置
+
+| 顺序 | 前端入口 | 操作与核对 |
+| --- | --- | --- |
+| 1 | 设置 → 接入 → 115 网盘 | 点「连接」，填入有效的 115 Cookie 字符串（不含 `Cookie:` 前缀），验证后显示账号 ID。 |
+| 2 | 设置 → 保存目录 | 分别编辑 115 分享、ED2K、磁力链三行，用目录选择器选文件夹或手填 CID（根目录 `0`），可加关键词分流。 |
+| 3 | 工作台 | 粘贴一条小型 115 分享，核对网盘中实际收到的内容和任务记录。 |
+| 4 | 设置 → 接入 → Telegram Bot | 点「管理」，填 BotFather 的 Token 和自己的 Telegram 数字用户 ID；先给 Bot 发 `/start`，再发链接测试。 |
+| 5 | 万能转发 | 登录个人账号（API ID、API Hash）→ 添加转发规则 → 打开「频道监听」总开关 → 保存。 |
+| 6 | 工作台 | 用 magnet 和 ed2k 链接各测一条；页面「成功」只表示 115 已受理，**不等于下载完成**。 |
 
 ## 万能转发（个人账号 · 频道监听）
 
@@ -80,14 +133,27 @@ Bot 私聊、工作台和频道直接交给 115 均可读取 Telegraph 文章正
 
 工作台、Bot 私聊和个人号监听共用三组分流设置。每行一个普通关键词和一个目标目录，大小写不敏感，标点按原样匹配，不是正则。可以上下调整顺序。先匹配链接所在行的文字及 ED2K 文件名或磁力链接的 `dn` 名称，再匹配消息中不带链接的说明行；每一层只用第一条命中规则。都没命中则走该类型默认目录。批量粘贴建议每行一条链接并把对应说明放在同一行。115 分享不会为匹配规则读取网盘内文件名。修改只影响此后入队的任务。
 
-## 数据与限制
+## 使用时留意
 
-- 目录 ID、转发规则和脱敏任务历史写入 `/data/tasks.db`（Docker 命名卷）。保留最近 500 条，界面显示最近 100 条。网页一次最多 30 条，单条消息内相同链接去重，跨消息不去重。
-- 首次启动时容器入口会在独立的 `relay-key` 卷中生成 32 字节随机密钥（UID 10001、权限 0400），并用 AES-256-GCM 加密保存验证成功的 115 CK、Bot Token、用户 ID、Telegram API 凭据与登录会话。验证码、两步验证密码、待处理链接不保存。主动断开将移除对应存档。请与 `/data` 数据卷分开备份密钥卷；丢失密钥会导致保存的凭据无法解密。任务中断时先核对网盘，避免重复提交。Telegram 可能重投未确认消息。
+- 目录 ID、转发规则和脱敏任务历史写入 `/data/tasks.db`（Docker 命名卷）。保留最近 500 条，界面显示最近 100 条；网页一次最多 30 条，单条消息内相同链接去重，跨消息不去重。
+- 首次启动时容器入口会在独立的 `relay-key` 卷中生成 32 字节随机密钥（UID 10001、权限 0400），并用 AES-256-GCM 加密保存验证成功的 115 CK、Bot Token、用户 ID、Telegram API 凭据与登录会话。验证码、两步验证密码、待处理链接不保存。主动断开将移除对应存档。请与 `/data` 数据卷分开备份密钥卷；丢失密钥会导致保存的凭据无法解密。
 - 服务为单进程，不要增加 worker 或多副本。`/healthz` 仅检查进程与任务消费者，不表示外部账号在线。若请求超时，不要盲目重发。
 - ED2K、磁力离线任务使用新版 `clouddownload.115.com/web/` 表单接口，提交前查重，提交后回查 115 离线列表（最多 10 页）。识别到重复任务会跳过；若只拿到受理回执但尚未核实列表，会提示先检查网盘，绝不自动重投。
 - 服务不包含自动分类归档、下载进度轮询或其他网盘。目录由用户指定。只处理你有权保存的资源。
 
+## 更新与备份
+
+```bash
+docker compose up -d --build --wait
+docker compose logs -f --tail=100 relay
+```
+
+更新前保留源码、`compose.yaml`、`.env`、`tls/` 与数据卷。`relay-data` 与 `relay-key` 务必分开备份，迁移时同时恢复；`docker compose down -v` 会删除卷，遗失密钥会导致已保存的凭据无法恢复。忘记后台密码时，在部署目录执行 `docker compose exec relay python -m admin_auth reset`，按提示输入新密码。
+
 ## 本地测试
 
 Python 3.14，安装 `pip install -r requirements.txt` 后执行 `python -m unittest discover -v`。测试通过模拟 Telegram 和 115 响应完成，不需要真实凭据。可另装 Playwright 后使用已安装的 Google Chrome 执行 `python smoke_web.py`，临时本机服务在测试结束后关闭。
+
+## 项目与使用范围
+
+请仅管理本人拥有或已获授权的文件，并遵守相关服务条款。项目不提供任何资源，待转存链接与网盘账号由用户自行提供。接口不是 115 服务可用性承诺，遇到风控、登录过期或接口变更可能失败。
