@@ -6,8 +6,29 @@
   const error = document.getElementById('login-error');
   const status = document.getElementById('login-status');
   const submit = form.querySelector('button[type="submit"]');
+  const remember = document.getElementById('login-remember');
   const fields = [username, password];
   let pending = false;
+  const STORAGE_KEY = 'yundi.login.remember';
+
+  function loadRemembered() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+      if (saved && typeof saved.username === 'string' && typeof saved.password === 'string') {
+        username.value = saved.username;
+        password.value = saved.password;
+        remember.checked = true;
+      }
+    } catch {}
+  }
+
+  function saveRemembered(name, secret) {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify({username: name, password: secret})); } catch {}
+  }
+
+  function clearRemembered() {
+    try { localStorage.removeItem(STORAGE_KEY); } catch {}
+  }
 
   function showError(message, field) {
     error.textContent = message;
@@ -35,6 +56,8 @@
   if (url.searchParams.get('session') === 'expired') {
     showError('登录已过期，请重新登录。');
   }
+  loadRemembered();
+  remember.addEventListener('change', () => { if (!remember.checked) clearRemembered(); });
 
   form.addEventListener('input', clearError);
   form.addEventListener('submit', async event => {
@@ -59,6 +82,8 @@
         redirect: 'error',
       });
       if (response.ok) {
+        if (remember.checked) saveRemembered(name, secret);
+        else clearRemembered();
         form.reset();
         const current = new URL(location.href);
         if (current.searchParams.get('session') === 'expired') {
