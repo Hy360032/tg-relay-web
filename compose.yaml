@@ -7,8 +7,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: yundi:latest
-    pull_policy: never
+    image: ghcr.io/hy360032/tg-relay-web:latest
+    pull_policy: missing
     init: true
     restart: unless-stopped
     # 入口脚本先以 root 确保 /keys/relay.key，再降权到 10001 运行服务。
