@@ -1,6 +1,8 @@
+name: yundi
+
 services:
   relay-key-init:
-    image: tg-relay-web:local
+    image: yundi:latest
     pull_policy: never
     user: "0:0"
     restart: "no"
@@ -35,7 +37,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: tg-relay-web:local
+    image: yundi:latest
     pull_policy: never
     init: true
     restart: unless-stopped
@@ -70,4 +72,6 @@ services:
       - no-new-privileges:true
 volumes:
   relay-data:
+    name: tg-relay-web_relay-data
   relay-key:
+    name: tg-relay-web_relay-key
