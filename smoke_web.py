@@ -220,7 +220,7 @@ def check():
                     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
                     if os.getenv('PREVIEW'):
                         page.screenshot(path=f'{os.environ["PREVIEW"]}/webui-admin-{width}.png')
-                replacement = secrets.token_hex(16)
+                replacement = '短'
                 page.fill('#admin-username', 'relay-admin')
                 page.fill('#admin-current-password', password)
                 page.fill('#admin-new-password', replacement)
