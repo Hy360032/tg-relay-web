@@ -3,13 +3,6 @@ name: Publish container image
 on:
   push:
     branches: [main]
-    paths:
-      - Dockerfile
-      - entrypoint.py
-      - healthcheck.py
-      - requirements.txt
-      - static/**
-      - .github/workflows/publish-ghcr.yml
   workflow_dispatch:
 
 permissions:
