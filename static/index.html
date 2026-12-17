@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="dark">
+  <meta name="color-scheme" content="light">
   <title>工作台 · 云递</title>
   <link rel="stylesheet" href="/static/style.css">
   <script defer src="/static/app.js"></script>
@@ -28,22 +28,19 @@
 </svg>
 
 <button id="shade" type="button" aria-label="关闭导航" tabindex="-1" hidden></button>
-<aside id="rail">
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <button id="menu" type="button" class="icon-button" aria-expanded="false" aria-controls="rail" aria-label="打开导航"><svg aria-hidden="true"><use href="#menu-icon"/></svg></button>
   <a class="brand" href="#home" aria-label="云递工作台">
-    <svg viewBox="0 0 40 36" aria-hidden="true"><path fill="currentColor" stroke="none" d="M10 31a9 9 0 0 1-2-17.8 12 12 0 0 1 23.5 1A8.5 8.5 0 0 1 30 31Z"/><path fill="#0b1017" stroke="none" d="m8 20 21-9-8 17-3-6 7-7-9 6Z"/></svg>
+    <svg viewBox="0 0 40 36" aria-hidden="true"><path fill="currentColor" stroke="none" d="M10 31a9 9 0 0 1-2-17.8 12 12 0 0 1 23.5 1A8.5 8.5 0 0 1 30 31Z"/><path fill="#ffffff" stroke="none" d="m8 20 21-9-8 17-3-6 7-7-9 6Z"/></svg>
     云递
   </a>
-  <nav aria-label="主导航">
+    <nav id="rail" aria-label="主导航">
     <a href="#home" aria-current="page"><svg aria-hidden="true"><use href="#grid"/></svg>工作台</a>
     <a href="#monitor"><svg aria-hidden="true"><use href="#tg-forward-icon"/></svg>万能转发</a>
     <a href="#settings"><svg aria-hidden="true"><use href="#sliders"/></svg>设置</a>
   </nav>
-</aside>
-
-<header class="bar">
-  <div class="bar-inner">
-    <button id="menu" type="button" class="icon-button" aria-expanded="false" aria-controls="rail" aria-label="打开导航"><svg aria-hidden="true"><use href="#menu-icon"/></svg></button>
-    <h1 id="title" tabindex="-1">工作台</h1>
     <div class="search">
       <svg aria-hidden="true"><use href="#lookup"/></svg>
       <input id="query" type="search" aria-label="搜索功能" aria-controls="results" aria-keyshortcuts="Control+K Meta+K" placeholder="搜索功能" autocomplete="off">
@@ -55,11 +52,12 @@
 </header>
 
 <main class="wrap">
+  <div class="page-head"><h1 id="title" tabindex="-1">工作台</h1></div>
   <div id="error" class="inline-error" role="alert" hidden></div>
   <section id="home" aria-labelledby="title">
     <div class="status-strip" aria-label="接入状态">
-      <a href="#account"><span>115</span><span id="driveState" class="state" data-tone="neutral">读取中</span></a>
-      <a href="#telegram"><span>Bot</span><span id="botState" class="state" data-tone="neutral">读取中</span></a>
+      <a href="#account"><span>115 网盘</span><span id="driveState" class="state" data-tone="neutral">读取中</span></a>
+      <a href="#telegram"><span>Telegram Bot</span><span id="botState" class="state" data-tone="neutral">读取中</span></a>
       <a href="#tgLogin"><span>个人账号</span><span id="tgState" class="state" data-tone="neutral">读取中</span></a>
     </div>
 
@@ -98,7 +96,6 @@
           <button id="tgAddCommand" type="button" class="quiet" disabled><svg aria-hidden="true"><use href="#tg-plus"/></svg>命令头规则</button>
         </div>
       </div>
-      <div id="ruleColumns" class="rule-columns" aria-hidden="true" hidden><span>来源 → 目标</span><span>过滤条件</span><span>开关</span><span></span></div>
       <ul id="tgRules" class="rule-list"></ul>
       <p id="tgEmpty" class="empty-line">正在读取规则…</p>
       <div class="section-actions"><p id="tgDirty" role="status">总开关与规则一起保存。</p><button id="tgSave" type="button" class="primary" disabled>保存修改</button></div>
