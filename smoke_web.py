@@ -51,6 +51,10 @@ def check():
                 page.set_default_timeout(6000)
                 errors = []
                 page.on('pageerror', lambda e: errors.append(str(e)))
+                def navigate_app(path):
+                    if page.locator('#menu').is_visible():
+                        page.click('#menu')
+                    page.click(f'nav a[href="#{path}"]')
                 page.goto(url + '/#home')
                 page.wait_for_selector('#login-form')
                 for width, height in [(1366, 840), (390, 844), (2560, 1271)]:
@@ -77,14 +81,17 @@ def check():
                         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
                         if os.getenv('PREVIEW'):
                             page.screenshot(path=f'{os.environ["PREVIEW"]}/{path}-{width}.png', full_page=True)
-                page.click('#account summary')
+                page.click('#drive-manage')
                 page.fill('#cookie','dummy-cookie')
-                page.click('#drive button')
+                page.click('#drive button[type=submit]')
                 page.wait_for_selector('#driveName:text("测试用户")')
                 assert not page.input_value('#cookie')
-                page.click('#menu')
-                page.click('nav a[href="#directory"]')
-                page.locator('#route-share .route-browse').first.click()
+                navigate_app('settings')
+                page.locator('#routingGroups li').filter(has_text='115 分享').locator('.route-edit').click()
+                page.locator('#route-folder').focus()
+                page.locator('#route-folder').fill('0')
+                page.locator('#route-folder').dispatch_event('input')
+                page.locator('#routingDialog .route-browse').first.click()
                 page.click('#folderMore')
                 page.click('#folderList button:text("剧集")')
                 page.wait_for_selector('#folderPath button:text("剧集")')
@@ -92,64 +99,61 @@ def check():
                 page.click('#folderList button:text("电影")')
                 page.wait_for_selector('#folderPath button:text("电影")')
                 page.click('#folderChoose')
-                assert page.input_value('#route-share .route-default') == '1234567890123456789'
-                page.fill('#route-ed2k .route-default','2345678901234567890')
-                page.click('#route-ed2k .route-add')
-                page.fill('#route-ed2k [name=keyword]','-中文-')
-                page.click('#route-ed2k .route-rule .route-browse')
+                assert page.input_value('#route-folder') == '1234567890123456789'
+                page.click('#routingDialog .route-add')
+                page.locator('#route-rules [name=keyword]').last.fill('-中文-')
+                page.locator('#route-rules .route-browse').last.click()
                 page.click('#folderMore')
                 page.click('#folderList button:text("剧集")')
                 page.wait_for_selector('#folderPath button:text("剧集")')
                 page.click('#folderChoose')
-                page.click('#route-ed2k .route-add')
-                page.locator('#route-ed2k [name=keyword]').last.fill('-C-')
-                page.locator('#route-ed2k .route-rule [name=folder]').last.fill('1234567890123456789')
-                page.locator('#route-ed2k .route-up').last.click()
-                page.fill('#route-magnet .route-default','9876543210123456789')
-                page.click('#action')
-                page.wait_for_selector('#notice:text("保存目录与分流规则已更新")')
+                page.locator('#route-rules [name=folder]').last.fill('9876543210123456789')
+                with page.expect_response(lambda response: response.url.endswith('/api/routing') and response.request.method == 'POST') as saved:
+                    page.click('#routingSave')
+                assert saved.value.status == 200, saved.value.text()
+                page.wait_for_selector('#routingDialog',state='hidden')
                 page.reload()
-                page.wait_for_selector('#route-ed2k .route-rule')
-                assert page.locator('#route-ed2k [name=keyword]').first.input_value() == '-C-'
-                assert page.locator('#route-ed2k .route-rule [name=folder]').last.input_value() == '9876543210123456789'
+                page.locator('#routingGroups li').filter(has_text='115 分享').locator('.route-edit').click()
+                assert page.locator('#route-rules .route-rule').count() > 0, page.locator('#routingGroups').inner_text() + ' / ' + page.locator('#route-editor-error').inner_text()
+                assert page.locator('#route-rules [name=keyword]').first.input_value() == '-中文-'
+                assert page.locator('#route-rules .route-rule [name=folder]').first.input_value() == '9876543210123456789'
                 for width in [390,1366]:
                     page.set_viewport_size({'width':width,'height':1050})
                     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
                     if os.getenv('PREVIEW'):
                         page.screenshot(path=f'{os.environ["PREVIEW"]}/directory-{width}.png',full_page=True)
-                page.locator('#route-share .route-browse').first.click()
+                page.locator('#routingDialog .route-browse').first.click()
                 page.click('#folderMore')
                 page.wait_for_selector('#folderList button:text("剧集")')
                 if os.getenv('PREVIEW'):
                     page.screenshot(path=f'{os.environ["PREVIEW"]}/folders.png')
                 page.click('#folderCancel')
+                page.click('#routingDialog [data-close]')
                 page.set_viewport_size({'width':390,'height':840})
                 page.keyboard.press('Control+k')
                 page.fill('#query','bot')
                 page.keyboard.press('Enter')
+                page.wait_for_selector('#bot-dialog[open]')
                 page.fill('#owner','123456')
                 page.fill('#token',secrets.token_hex(12))
-                page.click('#bot button')
+                page.click('#bot button[type=submit]')
                 page.wait_for_selector('#botName:text("demo_bot")')
                 assert not page.input_value('#token')
-                page.click('#menu')
+                if page.locator('#menu').is_visible():
+                    page.click('#menu')
                 page.click('nav a[href="#home"]')
                 page.fill('#text','magnet:?xt=urn:btih:'+'a'*40+'\ned2k://|file|test.bin|54321|'+'b'*32+'|/')
                 page.click('#send')
-                page.click('#menu')
-                page.click('nav a[href="#history"]')
-                page.click('#action')
                 page.wait_for_selector('#tasks tr.failed')
                 assert page.locator('#tasks tr').count() == 3
                 page.select_option('#filter','failed')
                 assert page.locator('#tasks tr').count() == 1
                 assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
-                page.click('#menu')
-                page.click('nav a[href="#monitor"]')
+                navigate_app('monitor')
                 page.wait_for_selector('#notice',state='hidden')
-                page.wait_for_selector('#tgPhase:text("未登录")')
-                if not page.is_visible('#tgApiId'):
-                    page.click('#tgLogin summary')
+                page.click('#tgRelogin')
+                page.wait_for_selector('#tgApiId:visible')
+                page.wait_for_selector('#tgPhase:text("尚未登录")')
                 for width in [390,1366]:
                     page.set_viewport_size({'width':width,'height':900})
                     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
@@ -167,7 +171,7 @@ def check():
                 assert not page.input_value('#tgCode')
                 page.fill('#tgPassword',secrets.token_hex(8))
                 page.click('#tgVerify')
-                page.wait_for_selector('#tgPhase:text("已登录")')
+                page.wait_for_selector('#tgStop:visible')
                 page.once('dialog',lambda dialog:dialog.accept())
                 page.click('#tgStop')
                 page.click('#tgByQr')
@@ -182,24 +186,28 @@ def check():
                 assert not page.input_value('#tgApiHash')
                 page.fill('#tgPassword',secrets.token_hex(8))
                 page.click('#tgVerify')
-                page.wait_for_selector('#tgPhase:text("已登录")')
                 assert not page.input_value('#tgPassword')
-                if page.is_visible('#tgStop'):
-                    page.click('#tgLogin summary')
-                page.click('#tgSwitch summary')
+                if page.locator('#tgLoginDialog').is_visible():
+                    page.click('#tgLoginDialog [data-close]')
+                if page.locator('#menu').is_visible():
+                    page.click('#menu')
+                page.click('nav a[href="#monitor"]')
                 page.check('#tgEnabled')
-                page.click('#tgConfig summary')
                 page.click('#tgAdd')
-                assert not page.is_checked('.tg-rule [name=direct]')
-                page.check('.tg-rule [name=direct]')
-                page.fill('.tg-rule [name=name]','测试频道转存')
-                page.select_option('.tg-picker','-1000000000123')
-                page.fill('.tg-rule [name=exclude]','预告|广告')
+                assert page.is_visible('#ruleEditor')
+                page.fill('#ruleForm [name=name]','测试频道转存')
+                page.locator('#ruleForm [name=source]').fill('-1000000000123')
+                page.select_option('#ruleForm .tg-picker','-1000000000123')
+                page.fill('#ruleForm [name=exclude]','预告|广告')
+                page.check('#ruleForm [name=direct]')
+                page.click('#ruleApply')
+                page.wait_for_selector('#tgRules .tg-rule')
                 page.click('#tgAddCommand')
                 for k,v in [('name','测试私聊'),('source','@example'),('target','123456'),('prefix','/save')]:
-                    page.fill(f'.tg-command [name={k}]',v)
-                page.click('#action')
-                page.wait_for_selector('#tgStatus:text("已启用")')
+                    page.fill(f'#ruleForm [name={k}]',v)
+                page.click('#ruleApply')
+                page.click('#tgSave')
+                page.wait_for_selector('#tgStatus:text("频道规则")')
                 page.wait_for_selector('#notice',state='hidden')
                 page.evaluate('window.scrollTo(0,0)')
                 for width in [1366,390]:
@@ -208,11 +216,11 @@ def check():
                     if os.getenv('PREVIEW'):
                         page.screenshot(path=f'{os.environ["PREVIEW"]}/rules-{width}.png',full_page=True)
                 page.reload()
-                page.wait_for_selector('#tgStatus:text("已启用")')
+                page.wait_for_selector('#tgStatus:text("频道规则")')
                 assert page.locator('.tg-rule').count() == 2
 
-                page.click('#menu')
-                page.click('nav a[href="#admin"]')
+                navigate_app('settings')
+                page.click('#admin-edit')
                 page.wait_for_selector('#admin-save:enabled')
                 assert page.input_value('#admin-username') == 'admin'
                 for width in (390, 1366):
@@ -232,8 +240,10 @@ def check():
                 page.wait_for_selector('#notice:text("已更新")')
                 assert page.input_value('#admin-current-password') == ''
                 page.reload()
+                page.click('#admin-edit')
                 page.wait_for_selector('#admin-save:enabled')
                 assert page.input_value('#admin-username') == 'relay-admin'
+                page.click('#admin-dialog [data-close]')
                 page.click('#admin-logout')
                 page.wait_for_selector('#login-form')
                 assert not page.url.endswith('#admin')
