@@ -8,7 +8,7 @@
 
 **Telegram → 115 · 链接转存与离线下载**
 
-[完整部署教程](docs/deploy.md) · [Compose 配置](compose.yaml) · [启动脚本](deploy.sh)
+[完整部署教程](docs/deploy.md) · [Docker 镜像](https://github.com/Hy360032/tg-relay-web/pkgs/container/tg-relay-web) · [Compose 配置](compose.yaml) · [启动脚本](deploy.sh)
 
 云递是一个通过 Docker 自部署的 Telegram 链接转存工具。把 Telegram 里看到的 115 分享、磁力链接和 ED2K 文件链接，交给 115 的分享转存或离线下载。支持工作台、Bot 私聊和个人账号频道监听三种入口，三种入口共用同一套保存目录与关键词分流。程序本身不下载文件到 NAS。
 
@@ -60,7 +60,7 @@
 
 ### 1. 准备目录
 
-准备一台可以运行 Docker 的 NAS 或 Linux 设备，安装 Docker Engine 和 Docker Compose v2。首次构建需要访问 Docker Hub 和 PyPI。
+准备一台可以运行 Docker 的 NAS 或 Linux 设备，安装 Docker Engine 和 Docker Compose v2。镜像已发布在 GitHub Container Registry：`ghcr.io/hy360032/tg-relay-web:latest`。只下载 [compose.yaml](compose.yaml) 放到任意目录也能用。
 
 ```bash
 git clone https://github.com/Hy360032/tg-relay-web.git
@@ -81,10 +81,13 @@ ADMIN_PASSWORD=换成你自己的密码
 ### 3. 启动与访问
 
 ```bash
-docker compose up -d --build --wait
+docker compose pull
+docker compose up -d --wait
 docker compose ps -a
 curl -fsS http://127.0.0.1:18115/healthz
 ```
+
+改源码后要自己构建时用 `docker compose up -d --build --wait`。
 
 在浏览器打开 `http://127.0.0.1:18115` 登录。默认只监听部署主机；想用局域网地址直接访问，在 `.env` 设 `BIND_IP=0.0.0.0`（或 NAS 的局域网 IP，例如 `192.168.31.39`）再 `docker compose up -d`，打开 `http://NAS地址:18115`。部署目录有 `tls/` 证书时自动走 HTTPS。也可建 SSH 隧道访问同一地址：
 

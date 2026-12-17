@@ -39,14 +39,17 @@ ADMIN_USERNAME=admin bash deploy.sh
 
 ## 2. 启动容器
 
-在源码目录执行以下命令。如果用 NAS 图形面板，将项目的工作目录指向完整源码目录，选择构建并启动。终端方式适用于面板无法从本地 Dockerfile 构建的设备。
+镜像已发布到 GitHub Container Registry：`ghcr.io/hy360032/tg-relay-web:latest`。在 `compose.yaml` 所在目录执行以下命令即可（只需要这一个 compose 文件）。如果用 NAS 图形面板，将项目的工作目录指向该目录，选择拉取并启动。
 
 ```bash
 docker compose config --quiet
-docker compose up -d --build --wait
+docker compose pull
+docker compose up -d --wait
 docker compose ps -a
 curl -fsS http://127.0.0.1:18115/healthz
 ```
+
+改了源码要自己构建时用 `docker compose up -d --build --wait`（需要完整源码和 Dockerfile）。
 
 `yundi` 启动时由入口脚本生成或校验 `/keys/relay.key`，然后降权运行服务。启动后应显示 `healthy`，`/healthz` 返回 `ok`。可以用 `docker compose logs --tail 100 relay` 查看启动日志。
 
