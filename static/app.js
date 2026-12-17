@@ -1,114 +1,210 @@
 'use strict';
+
 const el = id => document.getElementById(id);
 const services = {drive:'115 网盘', bot:'Telegram Bot'};
-const kinds = {share:'分享转存', magnet:'磁力下载', ed2k:'ed2k 下载', forward:'消息转发'};
+const kinds = {share:'分享转存', magnet:'磁力下载', ed2k:'ED2K 下载', forward:'消息转发'};
 const states = {pending:'处理中', success:'成功', failed:'失败'};
+const sources = {web:'工作台', bot:'机器人', channel:'频道'};
 const localTime = new Intl.DateTimeFormat('zh-CN', {
   year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', second:'2-digit', hourCycle:'h23'
 });
+const shortTime = new Intl.DateTimeFormat('zh-CN', {month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23'});
 let state, busy = false, revision = 0, timer, refreshing = false;
 let authRedirecting = false, signingOut = false;
+
+const pages = {home:'工作台', monitor:'万能转发', settings:'设置'};
+const locations = new Map([
+  ['home', {page:'home', label:'工作台', tags:'新建任务 提交链接 115分享 磁力 magnet ED2K Telegraph 离线下载', focus:'history-heading'}],
+  ['history', {page:'home', label:'任务记录', tags:'最近任务 历史 状态 筛选 失败 成功', focus:'history-heading'}],
+  ['monitor', {page:'monitor', label:'万能转发', tags:'频道 监听 规则 开关 白名单 黑名单 命令头', focus:'rules-heading'}],
+  ['settings', {page:'settings', label:'设置', tags:'配置 接入 管理'}],
+  ['directory', {page:'settings', label:'保存目录', tags:'CID 文件夹 关键词 分流', focus:'directoryHeading'}],
+  ['account', {page:'settings', label:'115 网盘', tags:'Cookie CK 网盘账号', focus:'drive-dialog'}],
+  ['telegram', {page:'settings', label:'Bot 配置', tags:'机器人 Token 用户 ID', focus:'bot-dialog'}],
+  ['tgLogin', {page:'settings', label:'个人账号登录', tags:'Telegram API ID Hash 手机号 扫码 会话', focus:'tgLoginDialog'}],
+  ['admin', {page:'settings', label:'账号设置', tags:'管理员 用户名 密码 退出登录', focus:'admin-dialog'}],
+]);
+const links = [...document.querySelectorAll('#rail nav a')];
+const mobile = matchMedia('(max-width: 760px)');
+const query = el('query'), results = el('results');
+let currentPage = 'home', currentRoute = location.hash.slice(1) || 'home', showHistory = false, taskSignature = '';
+
+function paintState(element, label, tone = 'neutral') {
+  element.textContent = label;
+  element.dataset.tone = tone;
+}
 
 function clearSecrets() {
   el('cookie').value = el('token').value = '';
 }
-const links = [...document.querySelectorAll('nav a')];
-const panels = [...document.querySelectorAll('#settings .settings details')];
-function drawer(open) {
-  el('rail').classList.toggle('visible', open);
+
+function drawer(open, returnFocus = false) {
+  open = open && mobile.matches;
+  const wasOpen = el('rail').classList.toggle('visible', open);
   el('shade').hidden = !open;
   el('menu').setAttribute('aria-expanded', String(open));
+  document.querySelector('main').inert = open;
+  document.querySelector('.bar').inert = open;
+  if (open && !wasOpen) (links.find(link => link.hasAttribute('aria-current')) || links[0]).focus();
+  else if (returnFocus && mobile.matches) el('menu').focus();
 }
-function navigate() {
-  const active = links.find(a => a.hash === location.hash) || links[0];
-  const key = active.hash.slice(1);
-  const settings = ['settings','account','telegram'].includes(key);
-  el('settings').hidden = !settings;
-  el('monitor').hidden = key !== 'monitor';
-  el('directory').hidden = key !== 'directory';
-  el('admin').hidden = key !== 'admin';
-  el('home').hidden = !['home','history'].includes(key);
-  document.querySelector('.workspace').hidden = key === 'history';
-  links.forEach(a => a.removeAttribute('aria-current'));
-  active.setAttribute('aria-current','page');
-  active.parentElement.open = true;
-  el('title').textContent = active.textContent;
-  document.title = `${active.textContent} · 云递`;
-  panels.forEach(p => p.open = p.id === key);
+
+function navigate(restoreFocus = false) {
+  const route = location.hash.slice(1);
+  if (route && route !== currentRoute) {
+    const before = new CustomEvent('relay:beforeNavigate', {detail:{from:currentRoute,to:route},cancelable:true});
+    document.dispatchEvent(before);
+    if (before.defaultPrevented) {
+      history.replaceState(history.state, '', currentRoute === 'home' ? location.pathname + location.search : '#'+currentRoute);
+      return;
+    }
+  }
+  currentRoute = route || 'home';
+  const target = locations.get(route) || locations.get('home');
+  const previous = currentPage;
+  currentPage = target.page;
+  for (const [key, label] of Object.entries(pages)) {
+    const active = key === target.page;
+    el(key).hidden = !active;
+    const link = links.find(link => link.hash === '#' + key);
+    if (active) {
+      link.setAttribute('aria-current', 'page');
+      el('title').textContent = label;
+      document.title = `${label} · 云递`;
+    } else link.removeAttribute('aria-current');
+  }
   drawer(false);
-  clearSecrets();
-  controls();
-  window.scrollTo(0,0);
+  results.hidden = true;
+  if (previous !== currentPage) clearSecrets();
+  if (route === 'history') setHistory(true);
+  const destination = restoreFocus && target.focus ? el(target.focus) : null;
+  if (destination) {
+    if (destination.matches('dialog')) {
+      if (!destination.open) destination.showModal();
+      return;
+    }
+    const focus = destination.matches('[tabindex],button,a,input,select,textarea') ? destination : destination.querySelector('[tabindex],h1,h2,h3,button,a,input,select,textarea');
+    focus?.focus({preventScroll:true});
+    destination.scrollIntoView({block:'start'});
+  } else if (previous !== currentPage || restoreFocus) {
+    window.scrollTo(0, 0);
+    if (restoreFocus) el('title').focus({preventScroll:true});
+  }
+  document.dispatchEvent(new CustomEvent('relay:navigate', {detail:{page:currentPage, previous}}));
 }
-el('menu').onclick = () => drawer(true);
-el('shade').onclick = () => drawer(false);
-links.forEach(a => a.onclick = () => { if (a.hash === location.hash) navigate(); });
-const query = el('query'), results = el('results');
+
+function visit(hash) {
+  if (hash !== location.hash) location.hash = hash;
+  else navigate(true);
+}
+
 function search() {
   const term = query.value.trim().toLowerCase();
+  const weighted = [...locations].map(([route, target]) => {
+    const label = target.label.toLowerCase();
+    const score = !term ? 1 : label === term ? 3 : label.includes(term) ? 2 : target.tags.toLowerCase().includes(term) ? 1 : 0;
+    return {route, target, score};
+  }).filter(item => item.score).sort((a, b) => b.score - a.score);
   results.replaceChildren();
-  for (const a of links) {
-    if (!(a.textContent+' '+a.dataset.tags).toLowerCase().includes(term)) continue;
-    const hit = a.cloneNode(true);
-    hit.removeAttribute('aria-current');
-    hit.onclick = () => {
+  for (const {route, target} of weighted) {
+    const link = document.createElement('a');
+    const label = document.createElement('span');
+    link.href = '#' + route;
+    label.textContent = target.label;
+    link.append(label);
+    if (route !== target.page) {
+      const area = document.createElement('small');
+      area.textContent = pages[target.page];
+      link.append(area);
+    }
+    link.onclick = event => {
+      event.preventDefault();
+      const hash = link.hash;
       query.value = '';
       query.blur();
       results.hidden = true;
-      if (hit.hash === location.hash) navigate();
+      visit(hash);
     };
-    results.append(hit);
+    results.append(link);
   }
-  if (!results.childElementCount) results.textContent = '未找到匹配的功能';
+  if (!weighted.length) {
+    const empty = document.createElement('p');
+    empty.textContent = '未找到匹配的功能';
+    results.append(empty);
+  }
   results.hidden = false;
 }
+
 query.onfocus = query.oninput = search;
-query.onkeydown = e => {
-  if (e.key === 'Enter') results.querySelector('a')?.click();
-  if (e.key === 'ArrowDown') { e.preventDefault(); results.querySelector('a')?.focus(); }
-};
-document.addEventListener('keydown', e => {
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-    e.preventDefault(); drawer(false); query.focus(); search();
+document.querySelector('.search').addEventListener('keydown', event => {
+  if (results.hidden) return;
+  const matches = [...results.querySelectorAll('a')];
+  if (event.key === 'Enter' && event.target === query && matches.length) {
+    event.preventDefault();
+    matches[0].click();
+  } else if (['ArrowDown', 'ArrowUp'].includes(event.key) && matches.length) {
+    event.preventDefault();
+    const index = matches.indexOf(event.target);
+    const next = event.key === 'ArrowDown' ? matches[index + 1] : matches[index - 1] || (index === -1 && matches.at(-1));
+    (next || query).focus();
   }
-  if (e.key === 'Escape') { drawer(false); results.hidden = true; query.blur(); }
 });
-for (const event of ['click','focusin']) document.addEventListener(event, e => {
-  if (!e.target.closest('.search')) results.hidden = true;
-});
-panels.forEach(p => p.ontoggle = () => {
-  if (p.open) {
-    panels.forEach(other => { if (p !== other) other.open = false; });
-    if (location.hash !== '#settings') {
-      history.replaceState(null,'','#'+p.id);
-      const current = links.find(a => a.hash === location.hash);
-      links.forEach(a => a.removeAttribute('aria-current'));
-      current.setAttribute('aria-current','page');
-      el('title').textContent = current.textContent;
-      document.title = `${current.textContent} · 云递`;
+document.addEventListener('keydown', event => {
+  if (document.querySelector('dialog[open]')) return;
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+    event.preventDefault();
+    drawer(false);
+    query.focus();
+    query.select();
+    search();
+  } else if (event.key === 'Escape') {
+    if (el('rail').classList.contains('visible')) drawer(false, true);
+    else if (!results.hidden) {
+      query.focus();
+      results.hidden = true;
+      query.blur();
     }
-  } else {
-    const secret = p.querySelector('input[type=password]');
-    if (secret) secret.value = '';
   }
-  controls();
 });
-function primaryAction() {
-  if (!el('directory').hidden) return ['保存修改','save-icon',() => el('routingSave').click()];
-  if (!el('monitor').hidden) return ['保存修改','save-icon',() => el('tgSave').click()];
-  if (!el('admin').hidden) return ['保存修改','save-icon',() => el('admin-form').requestSubmit()];
-  if (el('settings').hidden) return location.hash === '#history' ? ['刷新记录','reload',refresh] : ['接入设置','sliders',() => location.hash='settings'];
-  const form = document.querySelector('#settings details[open] form:not([hidden])');
-  if (!form) return ['刷新状态','reload',refresh];
-  return [form.id==='bot'?'连接机器人':'连接网盘','save-icon',() => form.requestSubmit()];
+for (const name of ['click', 'focusin']) document.addEventListener(name, event => {
+  if (!event.target.closest('.search')) results.hidden = true;
+});
+el('menu').onclick = () => drawer(true);
+el('shade').onclick = () => drawer(false, true);
+mobile.addEventListener('change', () => drawer(false));
+document.querySelectorAll('a[href^="#"]').forEach(link => link.addEventListener('click', event => {
+  if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  if (locations.has(link.hash.slice(1))) { event.preventDefault(); visit(link.hash); }
+}));
+
+function requestClose(dialog) {
+  if (typeof dialog.requestClose === 'function') dialog.requestClose();
+  else if (dialog.dispatchEvent(new Event('cancel', {cancelable:true}))) dialog.close();
 }
-el('action').onclick = () => primaryAction()[2](true);
+document.querySelectorAll('button[data-close]').forEach(button => {
+  button.onclick = () => requestClose(button.closest('dialog'));
+});
+document.querySelectorAll('dialog').forEach(dialog => dialog.addEventListener('close', () => {
+  if (locations.has(location.hash.slice(1))) {
+    const destination = locations.get(location.hash.slice(1)).focus;
+    const trigger = document.querySelector(`[data-dialog="${dialog.id}"]`);
+    if (trigger) trigger.focus();
+    else if (destination && !el(destination).matches('dialog')) el(destination).focus?.();
+  }
+  if (locations.get(currentRoute)?.focus === dialog.id) {
+    history.replaceState(history.state, '', '#settings');
+    currentRoute = 'settings';
+    navigate(true);
+  }
+}));
+
 function notify(text) {
   clearTimeout(timer);
   el('notice').textContent = text;
   el('notice').hidden = false;
   timer = setTimeout(() => el('notice').hidden = true, 5000);
 }
+
 function returnToLogin() {
   if (authRedirecting || new URLSearchParams(location.search).get('session') === 'expired') return;
   authRedirecting = true;
@@ -117,9 +213,12 @@ function returnToLogin() {
   url.hash = location.hash;
   location.replace(url);
 }
+
 async function api(path, data) {
   const options = {cache:'no-store', redirect:'error'};
-  if (data) Object.assign(options, {method:'POST', headers:{'Content-Type':'application/json','X-Relay':'1'}, body:JSON.stringify(data)});
+  if (data !== undefined) Object.assign(options, {
+    method:'POST', headers:{'Content-Type':'application/json','X-Relay':'1'}, body:JSON.stringify(data)
+  });
   let response, result;
   try {
     response = await fetch('/api/' + path, options);
@@ -132,71 +231,149 @@ async function api(path, data) {
       if (!signingOut || path === 'logout') returnToLogin();
       throw new Error('登录已过期，请重新登录。');
     }
-    let message = typeof result?.detail === 'string' ? result.detail : `请求失败 (${response.status})，请检查输入。`;
-    const secrets = [data?.cookie, data?.token, data?.password, data?.api_id, data?.api_hash, data?.current_password, data?.new_password];
-    for (const secret of secrets.filter(Boolean).map(String).sort((a,b) => b.length - a.length)) message = message.replaceAll(secret,'***');
+    let message = typeof result?.detail === 'string' ? result.detail : `请求失败（${response.status}），请检查输入。`;
+    const fields = ['cookie','token','password','api_id','api_hash','phone','code','current_password','new_password'];
+    const secrets = fields.map(key => data?.[key]).filter(Boolean).map(String).sort((a,b) => b.length - a.length);
+    for (const secret of secrets) message = message.replaceAll(secret, '***');
     throw new Error(message);
   }
   return result;
 }
+
+function setHistory(expanded) {
+  showHistory = expanded;
+  el('showAll').setAttribute('aria-expanded', String(expanded));
+  el('history-heading').textContent = expanded ? '任务记录' : '最近任务';
+  if (state) renderTasks();
+}
+
 function renderTasks() {
   const filter = el('filter').value;
-  const rows = state.tasks.filter(t => !filter || t.state === filter);
-  const fragment = document.createDocumentFragment();
-  for (const t of rows) {
-    const tr = document.createElement('tr');
-    tr.className = t.state;
-    const date = new Date(t.time);
-    const timestamp = Number.isNaN(date.getTime()) ? '—' : localTime.format(date);
-    const fields = [timestamp, kinds[t.kind] || t.kind, t.source === 'channel' ? '频道' : t.source === 'web' ? '工作台' : '机器人', states[t.state] || t.state, t.message || '—'];
-    for (const field of fields) {
-      const td = document.createElement('td');
-      td.textContent = field;
-      tr.append(td);
+  const rows = state.tasks.filter(task => !filter || task.state === filter);
+  const visible = showHistory ? rows : rows.slice(0, 6);
+  const signature = JSON.stringify([filter, visible]);
+  if (signature !== taskSignature) {
+    taskSignature = signature;
+    const fragment = document.createDocumentFragment();
+    for (const task of visible) {
+      const row = document.createElement('tr');
+      row.className = task.state;
+      const date = new Date(task.time), validDate = !Number.isNaN(date.getTime());
+      const timestamp = validDate ? localTime.format(date) : '—';
+      const kind = kinds[task.kind] || task.kind, source = sources[task.source] || task.source;
+      const label = states[task.state] || task.state;
+      const result = task.message || '—';
+      const time = document.createElement('time');
+      time.className = 'mono';
+      time.textContent = validDate ? shortTime.format(date) : '—';
+      if (validDate) time.dateTime = date.toISOString();
+      time.title = timestamp;
+      row.insertCell().append(time);
+      const type = row.insertCell();
+      const taskSource = document.createElement('span');
+      taskSource.className = 'task-source';
+      taskSource.textContent = source;
+      type.append(kind, taskSource);
+      const indicator = document.createElement('span');
+      indicator.className = 'state';
+      paintState(indicator, label, task.state === 'failed' ? 'error' : task.state === 'pending' ? 'warning' : 'success');
+      row.insertCell().append(indicator);
+      const detail = document.createElement('button');
+      detail.type = 'button';
+      detail.className = 'task-result';
+      detail.title = result;
+      detail.textContent = result;
+      detail.onclick = () => {
+        el('task-dialog-meta').textContent = [timestamp, kind, source, label].filter(Boolean).join(' · ');
+        el('task-dialog-result').textContent = result;
+        el('taskDialog').showModal();
+      };
+      row.insertCell().append(detail);
+      fragment.append(row);
     }
-    fragment.append(tr);
+    el('tasks').replaceChildren(fragment);
   }
-  el('tasks').replaceChildren(fragment);
-  el('emptyText').parentElement.hidden = rows.length > 0;
-  el('emptyText').textContent = filter ? '没有符合该状态的任务' : '暂无任务。提交链接后，可在这里查看处理结果。';
+  el('emptyText').hidden = rows.length > 0;
+  el('emptyText').textContent = filter ? '没有符合该状态的任务。' : '暂无任务。提交链接后可在这里查看结果。';
+  el('showAll').hidden = rows.length <= 6;
+  el('showAll').querySelector('span').textContent = showHistory ? '收起记录' : `查看全部（${rows.length} 条）`;
 }
+
 function controls() {
-  document.querySelectorAll('#home form button,#settings form button,.remove,#action,#refresh').forEach(b => b.disabled = busy);
-  if (!el('monitor').hidden) el('action').disabled = el('tgSave').disabled;
-  const [title, icon] = primaryAction();
-  el('action').querySelector('span').textContent = title;
-  el('action').querySelector('use').setAttribute('href','#'+icon);
-  if (!el('directory').hidden) el('action').disabled = el('routingSave').disabled;
-  if (!el('admin').hidden) el('action').disabled = el('admin-save').disabled;
+  for (const button of document.querySelectorAll('#drive button, #bot button, #admin-form button, [data-service]')) button.disabled = busy;
   el('send').disabled = busy || !state?.drive || !el('text').value.trim();
+  el('refresh').disabled = refreshing || busy;
 }
+
 function render() {
-  el('storageMode').textContent = state.persistent ? '已开启加密保存。服务重启后自动恢复连接，主动断开会删除对应凭据。' : '仅内存登录。服务重启后需重新连接 115 和机器人。';
+  el('storageMode').textContent = state.persistent ? '已开启加密保存' : '仅本次运行保留接入';
   for (const service of Object.keys(services)) {
-    const name = state[service];
-    const label = el(service+'State');
-    label.textContent = name ? '已连接' : '未连接';
-    label.classList.toggle('on', !!name);
+    const isBot = service === 'bot', name = state[service];
     const saved = state.saved?.includes(service);
-    el(service+'Name').textContent = name || state.recovery?.[service] || '未连接';
+    const reason = state.recovery?.[service] || (isBot ? state.status : '');
+    const listening = isBot && name && /正在监听|^监听中$/.test(state.status || '');
+    const connecting = isBot && name && !listening && /正在连接/.test(state.status || '');
+    const abnormal = !!state.recovery?.[service] || (isBot && !!reason && !listening && !connecting);
+    const text = abnormal ? '连接异常' : listening ? '监听中' : connecting ? '连接中' : name ? '已连接' : saved ? '暂未连接' : '未连接';
+    const tone = abnormal ? 'error' : connecting || saved && !name ? 'warning' : name ? 'success' : 'neutral';
+    paintState(el(service+'State'), text, tone);
+    paintState(el(service+'SettingState'), text, tone);
+    el(service+'Name').textContent = name || reason || (saved ? '已保存' : '—');
+    const manager = el(service+'-manage');
+    manager.disabled = false;
+    manager.textContent = name ? '管理' : saved ? '重新连接' : '连接';
     el(service).hidden = !!name;
-    const remove = document.querySelector(`[data-service="${service}"]`);
-    remove.hidden = !name && !saved;
-    remove.textContent = !name && saved ? '清除已存凭据' : '断开连接';
-    remove.parentElement.classList.toggle('saved-error',!!saved && !name);
+    const disconnect = document.querySelector(`[data-service="${service}"]`);
+    disconnect.hidden = !name && !saved;
+    disconnect.textContent = name ? '断开连接' : '清除已存凭据';
+    if (isBot) el('botInfo').textContent = [name, state.owner && `用户 ID：${state.owner}`, reason].filter(Boolean).join(' · ');
   }
-  el('botInfo').textContent = [state.bot && state.owner && `用户 ID：${state.owner}`, state.status].filter(Boolean).join(' · ');
-  el('hint').textContent = !state.drive ? '请先连接 115 网盘，再提交任务。' : !state.bot ? '可直接提交链接，也可接入机器人。' : state.status;
+  const tg = state.tg;
+  const tgReady = tg?.phase === 'ready';
+  const tgListening = !!tg?.enabled && tgReady;
+  const tgBroken = !tgReady && (tg?.phase === 'error' || tg?.saved);
+  const tgText = tgListening ? '监听中' : tgReady ? '已登录' : tgBroken ? '会话异常' : '未登录';
+  paintState(el('tgState'), tgText, tgListening || tgReady ? 'success' : tgBroken ? 'error' : 'neutral');
+  paintState(el('tgSettingState'), tgText, tgListening || tgReady ? 'success' : tgBroken ? 'error' : 'neutral');
+  el('tgName').textContent = tg?.account || '—';
+  el('tgManage').textContent = tgBroken ? '重新登录' : tgReady ? '管理' : '登录';
+  el('tgRelogin').textContent = tgBroken ? '重新登录' : tgReady ? '管理会话' : '登录个人账号';
+  el('tgRelogin').hidden = tgReady && !tgBroken;
+  el('tgWarning').hidden = false;
+  if (tgBroken) {
+    el('tgWarningMessage').textContent = tg?.message || 'Telegram 会话异常，请重新登录。';
+    paintState(el('tgWarningMessage'), tg?.message || 'Telegram 会话异常，请重新登录。', 'error');
+  } else {
+    const message = tgListening ? '频道监听中' : tgReady ? '个人账号已登录' : '个人账号未登录';
+    el('tgWarningMessage').textContent = message;
+    paintState(el('tgWarningMessage'), message, tgListening || tgReady ? 'success' : 'neutral');
+  }
+  el('tgPhase').textContent = tg?.message || (tgReady ? `已登录 · ${tg.account}` : '尚未登录');
+  el('tgStatus').textContent = tgListening ? '正在监听已启用的频道规则' : tgReady ? '账号已登录，监听已关闭' : '登录个人账号后可监听频道';
+  el('tgError').textContent = state.tg?.phase === 'error' && !state.tg?.saved ? state.tg.message || '读取个人账号会话失败，请重试。' : '';
+  el('tgError').hidden = !el('tgError').textContent;
+  el('hint').hidden = !!state.drive;
+  el('hint').textContent = '先连接 115 再提交链接';
+  el('admin-name').textContent = state.admin_username || '—';
+  paintState(el('adminSettingState'), '已登录', 'success');
   renderTasks();
   controls();
+  document.dispatchEvent(new CustomEvent('relay:state', {detail:state}));
 }
-async function refresh(manual = false) {
+
+async function refresh({manual = false} = {}) {
+  if (authRedirecting || signingOut) return;
   const version = ++revision;
   refreshing = true;
+  controls();
   try {
-    const data = await api('state');
+    const [dataResult, routeResult, tgResult] = await Promise.allSettled([api('state'), api('routing'), api('monitor')]);
     if (version !== revision) return;
-    state = data;
+    if (dataResult.status !== 'fulfilled') throw dataResult.reason;
+    state = {...dataResult.value,
+      routing:routeResult.status === 'fulfilled' ? routeResult.value : null,
+      tg:tgResult.status === 'fulfilled' ? tgResult.value : {phase:'error',message:tgResult.reason.message,saved:false},
+    };
     const url = new URL(location.href);
     if (!authRedirecting && url.searchParams.get('session') === 'expired') {
       url.searchParams.delete('session');
@@ -210,57 +387,98 @@ async function refresh(manual = false) {
     el('error').textContent = error.message;
     el('error').hidden = false;
     if (!state) {
-      for (const id of ['driveState','botState','driveName','botName','emptyText']) el(id).textContent = '读取失败';
+      for (const id of ['driveState', 'botState', 'driveSettingState', 'botSettingState', 'tgState', 'tgSettingState']) paintState(el(id), '读取失败', 'error');
+      el('tgWarning').hidden = true;
+      el('routingStatus').textContent = '刷新页面重试';
+      el('emptyText').textContent = '任务记录读取失败，请刷新重试。';
     }
   } finally {
-    if (version === revision) refreshing = false;
+    if (version === revision) { refreshing = false; controls(); }
   }
 }
+
 async function post(path, payload, button) {
   if (busy) return;
   ++revision;
   refreshing = false;
   busy = true;
   controls();
-  const original = [...button.childNodes];
+  const original = button.textContent;
   button.textContent = '处理中…';
   try {
     const result = await api(path, payload);
     if (path === 'submit' && el('text').value.trim() === payload.text) el('text').value = '';
+    if (path in services) el(path+'-dialog').close();
+    else if (path === 'disconnect') button.closest('dialog')?.close();
     notify(result.message || '已完成');
     await refresh();
   } catch (error) {
     notify(error.message);
   } finally {
-    button.replaceChildren(...original);
+    button.textContent = original;
     busy = false;
     controls();
   }
 }
-const fields = {drive:{cookie:'cookie'},bot:{token:'token',owner:'owner'},submit:{text:'text'}};
+
+const fields = {drive:{cookie:'cookie'}, bot:{token:'token',owner:'owner'}, submit:{text:'text'}};
 for (const [path, inputs] of Object.entries(fields)) {
   el(path).addEventListener('submit', event => {
     event.preventDefault();
-    if (busy) return;
+    if (busy || (path === 'submit' && el('send').disabled)) return;
     const payload = {};
     for (const [key, id] of Object.entries(inputs)) payload[key] = el(id).value.trim();
-    if (path === 'drive' || path === 'bot') clearSecrets();
-    if (Object.values(payload).includes('')) return notify('请输入有效内容。');
-    post(path, payload, el(path).querySelector('button'));
+    if (path in services) clearSecrets();
+    if (Object.values(payload).some(value => !value)) return notify('请输入有效内容。');
+    post(path, payload, el(path).querySelector('button[type=submit]') || el('send'));
   });
 }
-document.querySelectorAll('[data-service]').forEach(button => {
-  const service = button.dataset.service;
+
+for (const service of Object.keys(services)) {
+  const dialog = el(service+'-dialog');
+  el(service+'-manage').onclick = () => { el(service).hidden = false; dialog.showModal(); };
+  dialog.addEventListener('close', () => el(service).reset());
+  const button = dialog.querySelector('[data-service]');
   button.onclick = () => {
-    if (confirm(`确定断开 ${services[service]} 并清除对应凭据？再次连接需要重新填写。`)) post('disconnect',{service},button);
+    if (!busy && confirm(`确定断开 ${services[service]} 并清除对应凭据？再次连接需要重新填写。`)) post('disconnect', {service}, button);
   };
-});
+}
+
 el('text').oninput = controls;
 el('filter').onchange = () => state && renderTasks();
-el('refresh').onclick = () => {drawer(false);if (el('monitor').hidden && el('directory').hidden && el('admin').hidden) refresh(true);};
-window.addEventListener('hashchange',navigate);
-window.addEventListener('pagehide',clearSecrets);
-window.addEventListener('pageshow',event => { if (event.persisted) refresh(); });
-navigate();
+el('showAll').onclick = () => {
+  setHistory(!showHistory);
+  if (!showHistory) el('history-heading').scrollIntoView({block:'nearest'});
+};
+el('refresh').onclick = () => refresh({manual:true});
+window.addEventListener('hashchange', () => navigate(true));
+window.addEventListener('pagehide', clearSecrets);
+window.addEventListener('pageshow', event => { if (event.persisted) refresh(); });
+el('drive-manage').onclick = () => el('drive-dialog').showModal();
+el('bot-manage').onclick = () => el('bot-dialog').showModal();
+el('tgManage').onclick = () => el('tgLoginDialog').showModal();
+el('tgRelogin').onclick = async () => {
+  if (state?.tg?.saved && state.tg.phase !== 'ready') {
+    if (!confirm('清除失效的已存会话，然后重新登录？')) return;
+    el('tgLoginDialog').showModal();
+    try { await api('tg-stop', {}); await refresh(); }
+    catch (error) { notify(error.message); }
+    return;
+  }
+  el('tgLoginDialog').showModal();
+};
+document.querySelectorAll('[data-dialog]').forEach(button => {
+  const target = el(button.dataset.dialog);
+  if (target && button.tagName === 'BUTTON') button.onclick = () => {
+    target.showModal();
+    if (target.id === 'admin-dialog' || target.id === 'tgLoginDialog') {
+      document.dispatchEvent(new CustomEvent('relay:refresh-settings'));
+    }
+    target.dispatchEvent(new CustomEvent('relay:dialog-open'));
+  };
+});
+el('drive-dialog').addEventListener('close', () => { el('drive').reset(); clearSecrets(); });
+el('bot-dialog').addEventListener('close', () => { el('bot').reset(); clearSecrets(); });
+navigate(!!location.hash && location.hash !== '#home');
 refresh();
-setInterval(() => { if (!busy && !refreshing && !document.hidden && !el('home').hidden) refresh(); }, 10000);
+setInterval(() => { if (!busy && !refreshing && !document.hidden) refresh(); }, 10000);
