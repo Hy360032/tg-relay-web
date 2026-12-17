@@ -4,9 +4,9 @@ cd "$(dirname "$0")"
 docker compose version >/dev/null
 command -v sha256sum >/dev/null
 export ADMIN_USERNAME="${ADMIN_USERNAME:-admin}"
-IFS= read -rsp "输入首次部署用的 ${ADMIN_USERNAME} 密码（12 至 256 个字符）: " password
+IFS= read -rsp "输入首次部署用的 ${ADMIN_USERNAME} 密码: " password
 printf '\n'
-if (( ${#password} < 12 || ${#password} > 256 )); then echo '密码长度不符合要求'; exit 1; fi
+if [[ -z "$password" ]]; then echo '密码不能为空'; exit 1; fi
 IFS= read -rsp '请再次输入: ' confirm
 printf '\n'
 if [[ "$password" != "$confirm" ]]; then echo '密码不一致'; exit 1; fi
