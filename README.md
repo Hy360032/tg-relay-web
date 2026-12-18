@@ -25,7 +25,7 @@
 | Telegraph 文章 | 读取 Telegraph 正文、隐藏超链接和 Telegram 实际传入的 URL 按钮里的 115、磁力、ED2K 链接；支持 telegra.ph、graph.org、te.legra.ph 与 t.me/iv 即时预览。 |
 | 按关键词分流 | 115 分享、ED2K、磁力三类各有默认目录和有序关键词规则，先匹配链接所在行和文件名，同级取第一条。 |
 | 保存目录 | 三类目录可分别编辑默认 CID，并用 115 目录选择器逐级选文件夹。 |
-| 加密保存 | AES-256-GCM 加密保存 115 CK、Bot Token、Telegram API 凭据与登录会话；密钥在独立的 relay-key 卷。 |
+| 加密保存 | AES-256-GCM 加密保存 115 CK、Bot Token、Telegram API 凭据与登录会话；密钥在独立的 `keys` 目录。 |
 | 任务记录 | 最近 500 条脱敏历史；界面显示最近 100 条，网页一次最多 30 条。 |
 | 账号与登录 | 管理员用户名、密码、退出登录；登录页可勾选「记住密码」，凭证存在当前浏览器本地。 |
 | 单容器部署 | 一个 compose 文件、一个 yundi 容器就能跑；首次启动自动生成凭据密钥，有 tls 证书时自动 HTTPS。 |
@@ -71,6 +71,8 @@ cd yundi
 
 ### 2. 设置初始账号
 
+全新部署先准备 `data`、`keys`、`tls` 目录及权限，见[部署教程](docs/deploy.md#1-准备-compose-目录和初始账号)。**从旧版更新时先按[迁移步骤](docs/deploy.md#7-从旧版命名卷升级)复制原数据和密钥。**
+
 在 `compose.yaml` 同目录新建 `.env`，填入首次登录用的管理员账号和密码（或在 Compose 项目变量中设置）：
 
 ```dotenv
@@ -84,12 +86,12 @@ ADMIN_PASSWORD=换成你自己的密码
 
 ```bash
 docker compose pull
-docker compose up -d --wait
+docker compose up -d --wait --pull never
 docker compose ps -a
 curl -fsS http://127.0.0.1:18115/healthz
 ```
 
-改源码后要自己构建时用 `docker compose up -d --build --wait`。
+修改源码后自行构建镜像的方法见[部署教程](docs/deploy.md#2-启动容器)。
 
 在浏览器打开 `http://127.0.0.1:18115` 登录。默认只监听部署主机；想用局域网地址直接访问，在 `.env` 设 `BIND_IP=0.0.0.0`（或 NAS 的局域网 IP，例如 `192.168.31.39`）再 `docker compose up -d`，打开 `http://NAS地址:18115`。部署目录有 `tls/` 证书时自动走 HTTPS。也可建 SSH 隧道访问同一地址：
 
@@ -140,8 +142,8 @@ Bot 私聊、工作台和频道直接交给 115 均可读取 Telegraph 文章正
 
 ## 使用时留意
 
-- 目录 ID、转发规则和脱敏任务历史写入 `/data/tasks.db`（Docker 命名卷）。保留最近 500 条，界面显示最近 100 条；网页一次最多 30 条，单条消息内相同链接去重，跨消息不去重。
-- 首次启动时容器入口会在独立的 `relay-key` 卷中生成 32 字节随机密钥（UID 10001、权限 0400），并用 AES-256-GCM 加密保存验证成功的 115 CK、Bot Token、用户 ID、Telegram API 凭据与登录会话。验证码、两步验证密码、待处理链接不保存。主动断开将移除对应存档。请与 `/data` 数据卷分开备份密钥卷；丢失密钥会导致保存的凭据无法解密。
+- 目录 ID、转发规则和脱敏任务历史写入挂载的 `data/tasks.db`。保留最近 500 条，界面显示最近 100 条；网页一次最多 30 条，单条消息内相同链接去重，跨消息不去重。
+- 首次启动时容器入口会在 `keys/relay.key` 生成 32 字节随机密钥（UID 10001、权限 0400），并用 AES-256-GCM 加密保存验证成功的 115 CK、Bot Token、用户 ID、Telegram API 凭据与登录会话。验证码、两步验证密码、待处理链接不保存。主动断开将移除对应存档。请分别备份 `data` 和 `keys`；还原时两者缺一不可。
 - 服务为单进程，不要增加 worker 或多副本。`/healthz` 仅检查进程与任务消费者，不表示外部账号在线。若请求超时，不要盲目重发。
 - ED2K、磁力离线任务使用新版 `clouddownload.115.com/web/` 表单接口，提交前查重，提交后回查 115 离线列表（最多 10 页）。识别到重复任务会跳过；若只拿到受理回执但尚未核实列表，会提示先检查网盘，绝不自动重投。
 - 服务不包含自动分类归档、下载进度轮询或其他网盘。目录由用户指定。只处理你有权保存的资源。
@@ -149,11 +151,12 @@ Bot 私聊、工作台和频道直接交给 115 均可读取 Telegraph 文章正
 ## 更新与备份
 
 ```bash
-docker compose up -d --build --wait
-docker compose logs -f --tail=100 relay
+docker compose pull
+docker compose up -d --wait --pull never
+docker compose logs -f --tail=100 yundi
 ```
 
-更新前保留源码、`compose.yaml`、`.env`、`tls/` 与数据卷。`relay-data` 与 `relay-key` 务必分开备份，迁移时同时恢复；`docker compose down -v` 会删除卷，遗失密钥会导致已保存的凭据无法恢复。忘记后台密码时，在部署目录执行 `docker compose exec relay /app/yundi reset-admin`，按提示输入新密码。
+更新前备份 `compose.yaml`、`.env`、`tls/`、`data/`、`keys/`。遗失原密钥会导致已保存的凭据无法恢复。忘记后台密码时，在部署目录执行 `docker compose exec yundi /app/yundi reset-admin`，按提示输入新密码。
 
 ## 本地测试
 
