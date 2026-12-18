@@ -14,6 +14,7 @@ import (
 )
 
 const testMessage = "云递 · 这是一条转发目标测试消息。"
+const telegramOrigin = "https://api.telegram.org"
 
 var botTokenRe = regexp.MustCompile(`^[A-Za-z0-9_:-]+$`)
 var botUsernameRe = regexp.MustCompile(`^[A-Za-z0-9_]+$`)
@@ -72,7 +73,7 @@ func (b *Bot) call(ctx context.Context, client *http.Client, method string, para
 		params = map[string]any{}
 	}
 	body, _ := json.Marshal(params)
-	url := "https://api.telegram.org/bot" + b.token + "/" + method
+	url := telegramOrigin + "/bot" + b.token + "/" + method
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
 	if err != nil {
 		return nil, newBotAPIError(0)

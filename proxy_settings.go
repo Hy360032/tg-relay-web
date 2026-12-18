@@ -49,6 +49,9 @@ func (s *Service) describeProxy(c proxyConfig) ProxyState {
 		// Never include URL user info in a response or in history.
 		state.Address = p.scheme + "://" + p.addr
 	}
+	if err != nil {
+		state.Message = err.Error()
+	}
 	return state
 }
 

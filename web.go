@@ -234,6 +234,15 @@ func (a *App) api(w http.ResponseWriter, r *http.Request, action string) {
 		a.saveProxy(w, data)
 		return
 	}
+	if action == "proxy-probe" {
+		raw, isString := data["url"].(string)
+		if len(data) != 1 || !isString {
+			a.fail(w, 400, "代理检测参数错误")
+			return
+		}
+		writeJSON(w, 200, probeProxy(raw))
+		return
+	}
 	if action == "routing" {
 		routes, err := CheckRoutes(data)
 		if err != nil {
