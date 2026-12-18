@@ -3,7 +3,7 @@
 # 云递
 
 ![Docker Compose](https://img.shields.io/badge/Docker%20Compose-%E5%8D%95%E5%AE%B9%E5%99%A8-2496ED?style=for-the-badge&logo=docker&logoColor=white)
-![Python 3.14](https://img.shields.io/badge/Python-3.14-3776AB?style=for-the-badge&logo=python&logoColor=white)
+![Go 1.27](https://img.shields.io/badge/Go-1.27-00ADD8?style=for-the-badge&logo=go&logoColor=white)
 ![Telegram](https://img.shields.io/badge/Telegram-Bot%20%2B%20%E4%B8%AA%E4%BA%BA%E8%B4%A6%E5%8F%B7-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)
 
 **Telegram → 115 · 链接转存与离线下载**
@@ -11,6 +11,8 @@
 [完整部署教程](docs/deploy.md) · [Docker 镜像](https://github.com/Hy360032/yundi/pkgs/container/yundi) · [Compose 配置](compose.yaml) · [启动脚本](deploy.sh)
 
 云递是一个通过 Docker 自部署的 Telegram 链接转存工具。把 Telegram 里看到的 115 分享、磁力链接和 ED2K 文件链接，交给 115 的分享转存或离线下载。支持工作台、Bot 私聊和个人账号频道监听三种入口，三种入口共用同一套保存目录与关键词分流。程序本身不下载文件到 NAS。
+
+后端是 Go 1.27 单进程静态二进制（`Dockerfile` 多阶段构建），前端 HTML/CSS/JS 由同一个二进制提供。
 
 ## 功能概览
 
@@ -151,11 +153,11 @@ docker compose up -d --build --wait
 docker compose logs -f --tail=100 relay
 ```
 
-更新前保留源码、`compose.yaml`、`.env`、`tls/` 与数据卷。`relay-data` 与 `relay-key` 务必分开备份，迁移时同时恢复；`docker compose down -v` 会删除卷，遗失密钥会导致已保存的凭据无法恢复。忘记后台密码时，在部署目录执行 `docker compose exec relay python -m admin_auth reset`，按提示输入新密码。
+更新前保留源码、`compose.yaml`、`.env`、`tls/` 与数据卷。`relay-data` 与 `relay-key` 务必分开备份，迁移时同时恢复；`docker compose down -v` 会删除卷，遗失密钥会导致已保存的凭据无法恢复。忘记后台密码时，在部署目录执行 `docker compose exec relay /app/yundi reset-admin`，按提示输入新密码。
 
 ## 本地测试
 
-Python 3.14，安装 `pip install -r requirements.txt` 后执行 `python -m unittest discover -v`。测试通过模拟 Telegram 和 115 响应完成，不需要真实凭据。可另装 Playwright 后使用已安装的 Google Chrome 执行 `python smoke_web.py`，临时本机服务在测试结束后关闭。
+Go 1.27，执行 `go test ./...`。测试通过模拟 Telegram 和 115 响应完成，不需要真实凭据；集成测试用 `httptest` 覆盖 HTTP 入口。
 
 ## 项目与使用范围
 
