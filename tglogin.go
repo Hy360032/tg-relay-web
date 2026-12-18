@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net"
 	"net/url"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -20,6 +21,7 @@ import (
 	"github.com/gotd/td/telegram/auth"
 	"github.com/gotd/td/telegram/auth/qrlogin"
 	"github.com/gotd/td/telegram/dcs"
+	"github.com/gotd/td/telegram/updates"
 	"github.com/gotd/td/tg"
 	"github.com/gotd/td/tgerr"
 	"github.com/skip2/go-qrcode"
@@ -336,7 +338,18 @@ func (l *Login) runFlow(ctx context.Context, done chan struct{}, apiID, apiHash,
 		_ = store.StoreSession(context.Background(), b)
 	}
 	disp := tg.NewUpdateDispatcher()
-	opts := telegram.Options{SessionStorage: store, UpdateHandler: disp}
+	updatesFile := getenv("RELAY_UPDATES_FILE", "")
+	if updatesFile == "" {
+		updatesFile = filepath.Join(filepath.Dir(getenv("DATABASE", "tasks.db")), "updates.json")
+	}
+	updateStorage := updates.NewFileStorage(updatesFile)
+	updateManager := updates.New(updates.Config{
+		Handler:          disp,
+		Storage:          updateStorage,
+		AccessHasher:     updateStorage,
+		UserAccessHasher: updateStorage,
+	})
+	opts := telegram.Options{SessionStorage: store, UpdateHandler: updateManager}
 	if pp, err := parseTGProxy(l.proxy); err == nil && pp != nil {
 		dial, e := proxyDialFunc(pp)
 		if e != nil {
@@ -499,6 +512,12 @@ func (l *Login) runFlow(ctx context.Context, done chan struct{}, apiID, apiHash,
 			return &flowError{msg: "Telegram 登录或读取频道超时，请重新登录"}
 		}
 		wrap.rs.AdoptDialogs(dialogs)
+		for _, d := range dialogs {
+			if d.IsChannel && d.Pts > 0 {
+				channelID := -d.ID - 1000000000000
+				_ = updateManager.TrackChannel(cc, channelID, d.AccessHash, d.Pts)
+			}
+		}
 		infos := make([]DialogInfo, 0)
 		for _, d := range dialogs {
 			if d.IsChannel || d.IsGroup {
@@ -517,10 +536,21 @@ func (l *Login) runFlow(ctx context.Context, done chan struct{}, apiID, apiHash,
 			}
 		}
 		l.setReady(strconv.FormatInt(user.ID, 10), infos)
+		mgrCtx, mgrCancel := context.WithCancel(cc)
+		mgrDone := make(chan error, 1)
+		go func() {
+			mgrDone <- updateManager.Run(mgrCtx, client.API(), user.ID, updates.AuthOptions{IsBot: user.Bot})
+		}()
 		select {
 		case <-cc.Done():
 		case <-client.Done():
+		case e := <-mgrDone:
+			if e != nil && !errors.Is(e, context.Canceled) && cc.Err() == nil {
+				mgrCancel()
+				return &flowError{msg: loginErrorText(e)}
+			}
 		}
+		mgrCancel()
 		l.mu.Lock()
 		doLogout := l.logoutRequested || !persistent
 		l.mu.Unlock()

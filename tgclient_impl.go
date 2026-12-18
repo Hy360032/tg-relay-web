@@ -72,7 +72,7 @@ func (c *TGClientImpl) GetDialogs(ctx context.Context) ([]TGDialog, error) {
 		if !ok {
 			continue
 		}
-		info := TGDialog{ID: peerChatID(d.Peer)}
+		info := TGDialog{ID: peerChatID(d.Peer), Pts: d.Pts}
 		switch p := d.Peer.(type) {
 		case *tg.PeerUser:
 			if u, ok := e.Entities.User(p.UserID); ok {
@@ -100,6 +100,7 @@ func (c *TGClientImpl) GetDialogs(ctx context.Context) ([]TGDialog, error) {
 				info.IsChannel = true
 				info.IsGroup = ch.Megagroup
 				info.Left, info.NoForwards = ch.Left, ch.Noforwards
+				info.AccessHash = ch.AccessHash
 			} else {
 				info.Unavailable = true
 			}

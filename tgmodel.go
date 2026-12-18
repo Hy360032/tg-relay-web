@@ -50,6 +50,8 @@ type TGDialog struct {
 	Deactivated bool
 	Deleted     bool
 	Kicked      bool
+	Pts         int
+	AccessHash  int64
 }
 
 // TGClient is the personal-account Telegram surface used by the rule engine.
