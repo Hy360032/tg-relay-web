@@ -28,6 +28,14 @@ import (
 	"github.com/skip2/go-qrcode"
 )
 
+func isPasswordAuthNeeded(err error) bool {
+	return errors.Is(err, auth.ErrPasswordAuthNeeded) || tgerr.Is(err, "SESSION_PASSWORD_NEEDED")
+}
+
+func isPasswordInvalid(err error) bool {
+	return errors.Is(err, auth.ErrPasswordInvalid) || tgerr.Is(err, "PASSWORD_HASH_INVALID")
+}
+
 type LoginError struct{ Msg string }
 
 func (e *LoginError) Error() string { return e.Msg }
@@ -500,7 +508,7 @@ func (l *Login) runFlow(ctx context.Context, done chan struct{}, apiID, apiHash,
 							l.reply(false)
 							continue
 						}
-						if tgerr.Is(e, "SESSION_PASSWORD_NEEDED") {
+						if isPasswordAuthNeeded(e) {
 							l.reply(true)
 							user, e = l.twoFactor(authCtx, client)
 							if e != nil {
@@ -538,7 +546,7 @@ func (l *Login) runFlow(ctx context.Context, done chan struct{}, apiID, apiHash,
 				return nil
 			})
 			if e != nil {
-				if tgerr.Is(e, "SESSION_PASSWORD_NEEDED") {
+				if isPasswordAuthNeeded(e) {
 					user, e = l.twoFactor(authCtx, client)
 					if e != nil {
 						return e
@@ -640,9 +648,10 @@ func (l *Login) runFlow(ctx context.Context, done chan struct{}, apiID, apiHash,
 	l.mu.Lock()
 	stopRequested = l.logoutRequested
 	phase := l.state.Phase
-	curClient := l.client
-	l.client = nil
-	l.answerCh, l.resultCh = nil, nil
+	if l.client == wrap {
+		l.client = nil
+		l.answerCh, l.resultCh = nil, nil
+	}
 	l.mu.Unlock()
 	_ = stopRequested
 	if stopRequested {
@@ -662,11 +671,7 @@ func (l *Login) runFlow(ctx context.Context, done chan struct{}, apiID, apiHash,
 			}
 		}
 	}
-	// Always drop the active client object.
-	l.mu.Lock()
-	l.client = nil
-	l.mu.Unlock()
-	_ = curClient
+	// A replacement flow may already own l.client: never clear it here.
 }
 
 func (l *Login) twoFactor(ctx context.Context, client *telegram.Client) (*tg.User, error) {
@@ -679,7 +684,7 @@ func (l *Login) twoFactor(ctx context.Context, client *telegram.Client) (*tg.Use
 		l.setState("connecting", "正在验证密码")
 		a, err := client.Auth().Password(ctx, value)
 		if err != nil {
-			if tgerr.Is(err, "PASSWORD_HASH_INVALID") {
+			if isPasswordInvalid(err) {
 				message = "两步验证密码不正确，请重试"
 				l.reply(false)
 				continue
