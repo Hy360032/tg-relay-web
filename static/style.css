@@ -207,12 +207,15 @@ tbody tr:hover { background: var(--surface-subtle); }
 .settings-section > .section-head { min-height: 44px; border-bottom: 1px solid var(--border); }
 .settings-section > .section-head + p { margin: 4px 0 10px; font-size: 12px; }
 .settings-lines { min-width: 0; margin: 0; padding: 0; border: 0; list-style: none; }
-.setting-row { min-width: 0; display: grid; grid-template-columns: minmax(130px, 1.1fr) minmax(130px, 1.3fr) minmax(90px, .8fr) auto; align-items: center; gap: 12px; padding: 13px 0; border-bottom: 1px solid #eef2f7; }
+.setting-row { min-width: 0; display: grid; grid-template-columns: minmax(130px, 1.1fr) minmax(130px, 1.3fr) minmax(90px, .8fr) 96px; align-items: center; gap: 12px; padding: 13px 0; border-bottom: 1px solid #eef2f7; }
 .setting-row:last-child { border-bottom: 0; }
 .setting-value { overflow: hidden; color: var(--text-secondary); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
 .setting-value.muted { color: var(--muted); }
 .setting-row > .route-summary { font-size: 12px; }
 .setting-row button { min-width: 62px; min-height: 32px; padding: 4px 12px; font-size: 13px; }
+.setting-row > button, .setting-row > a { justify-self: center; }
+.setting-row > a { font-size: 13px; }
+.setting-note { font-size: 12px; }
 
 /* ---------- 对话框与表单 ---------- */
 dialog { width: min(560px, calc(100vw - 28px)); max-width: 560px; max-height: min(86dvh, 780px); padding: 0; overflow: auto; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text); box-shadow: var(--shadow-lg); }
@@ -310,7 +313,9 @@ dialog::backdrop { background: rgba(15, 23, 42, .38); }
   .setting-row .setting-value { grid-column: 1; grid-row: 2; }
   .setting-row .route-summary { grid-column: 1; grid-row: 3; }
   .setting-row .state { grid-column: 1; grid-row: 3; }
+  .setting-row .setting-note { grid-column: 1; grid-row: 3; }
   .setting-row > button { grid-column: 2; grid-row: 1 / span 3; align-self: center; }
+  .setting-row > a { grid-column: 2; grid-row: 1 / span 3; align-self: center; }
   .dialog-body { padding: 14px 16px 18px; }
   .dialog-head { padding: 10px 12px 10px 16px; }
   .field-stack > label:not(.check-line) { grid-template-columns: 1fr; gap: 5px; }
