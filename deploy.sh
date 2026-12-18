@@ -15,5 +15,6 @@ unset password confirm
 export ADMIN_PASSWORD=
 export ADMIN_SHA256=${digest%% *}
 docker compose config --quiet
-docker compose up -d --build --wait
+docker compose pull
+docker compose up -d --wait --pull never
 printf '云递已启动，监听 %s:%s。已有账号使用后台保存的用户名和密码。\n' "${BIND_IP:-127.0.0.1}" "${WEB_PORT:-18115}"
