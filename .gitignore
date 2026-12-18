@@ -11,3 +11,5 @@ tls/
 *.session
 *.session-journal
 .runtime/
+/data/
+/keys/
