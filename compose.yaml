@@ -1,34 +1,39 @@
+# 全新部署时，先在部署目录执行以下命令：
+#   sudo install -d -o 10001 -g 10001 -m 0700 ./data
+#   sudo install -d -o 0 -g 10001 -m 0750 ./keys ./tls
+# 从命名卷升级时，先按部署指南迁移数据和原密钥。
 name: yundi
 
 services:
-  relay:
-    container_name: yundi
-    # 从当前目录构建，需同时下载源码和 Dockerfile。
-    build:
-      context: .
-      dockerfile: Dockerfile
+  yundi:
     image: ghcr.io/hy360032/yundi:latest
-    pull_policy: missing
+    container_name: yundi
     init: true
     restart: unless-stopped
-    # 入口脚本先以 root 确保 /keys/relay.key，再降权到 10001 运行服务。
+    # 启动时初始化密钥，随后降权为 UID/GID 10001。
     user: "0:0"
+
     ports:
-      # 默认仅本机可访问，NAS 推荐使用 SSH 隧道或同机 HTTPS 反代。
+      # 局域网访问时，BIND_IP 填 NAS 的局域网地址。
       - "${BIND_IP:-127.0.0.1}:${WEB_PORT:-18115}:8080"
+
     environment:
-      # 在本机设置初始用户名和密码，或通过同目录的 .env / NAS 项目变量传入。
-      # 首次启动创建管理员，之后使用数据卷里保存的账号。
-      ADMIN_USERNAME: "${ADMIN_USERNAME:-admin}"
+      # 首次启动通过项目变量填写密码，用户名留空时程序使用 admin。
+      ADMIN_USERNAME: "${ADMIN_USERNAME:-}"
       ADMIN_PASSWORD: "${ADMIN_PASSWORD:-}"
       ADMIN_SHA256: "${ADMIN_SHA256:-}"
       ADMIN_COOKIE_SECURE: "${ADMIN_COOKIE_SECURE:-0}"
       TG_PROXY: "${TG_PROXY:-}"
       RELAY_KEY_FILE: /keys/relay.key
+
     volumes:
-      - relay-data:/data
-      - relay-key:/keys:ro
+      # 数据库、转发规则、任务记录和更新进度。
+      - ./data:/data
+      # 首次启动需要生成密钥；运行用户只需读取密钥。
+      - ./keys:/keys
+      # 启用 HTTPS 时，cert.pem 和 key.pem 须能被 UID/GID 10001 读取。
       - ./tls:/tls:ro
+
     logging:
       driver: json-file
       options:
@@ -41,8 +46,3 @@ services:
     cap_add: [CHOWN, SETGID, SETUID]
     security_opt:
       - no-new-privileges:true
-volumes:
-  relay-data:
-    name: tg-relay-web_relay-data
-  relay-key:
-    name: tg-relay-web_relay-key
