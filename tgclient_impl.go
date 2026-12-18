@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	"github.com/gotd/td/telegram"
+	qdialogs "github.com/gotd/td/telegram/query/dialogs"
 	"github.com/gotd/td/tg"
 )
 
@@ -60,59 +61,35 @@ func dialogLists(res tg.MessagesDialogsClass) ([]tg.DialogClass, []tg.ChatClass,
 
 // GetDialogs fetches the dialog list (used by login state and rule aliases).
 func (c *TGClientImpl) GetDialogs(ctx context.Context) ([]TGDialog, error) {
-	req := &tg.MessagesGetDialogsRequest{Limit: 100, OffsetPeer: &tg.InputPeerEmpty{}}
-	res, err := c.api.MessagesGetDialogs(ctx, req)
+	elems, err := qdialogs.NewQueryBuilder(c.api).GetDialogs().BatchSize(100).Collect(ctx)
 	if err != nil {
 		return nil, err
 	}
-	dialogs, chats, users := dialogLists(res)
-	usermap := map[int64]*tg.User{}
-	for _, u := range users {
-		if x, ok := u.(*tg.User); ok {
-			usermap[x.ID] = x
-		}
-	}
-	chatmap := map[int64]tg.ChatClass{}
-	for _, ch := range chats {
-		switch x := ch.(type) {
-		case *tg.Chat:
-			chatmap[x.ID] = x
-		case *tg.Channel:
-			chatmap[x.ID] = x
-		case *tg.ChatForbidden:
-			chatmap[x.ID] = x
-		case *tg.ChannelForbidden:
-			chatmap[x.ID] = x
-		}
-	}
-	out := make([]TGDialog, 0, len(dialogs))
+	out := make([]TGDialog, 0, len(elems))
 	peers := map[int64]tg.InputPeerClass{}
-	for _, dc := range dialogs {
-		d, ok := dc.(*tg.Dialog)
+	for _, e := range elems {
+		d, ok := e.Dialog.(*tg.Dialog)
 		if !ok {
 			continue
 		}
 		info := TGDialog{ID: peerChatID(d.Peer)}
 		switch p := d.Peer.(type) {
 		case *tg.PeerUser:
-			if u, ok := usermap[p.UserID]; ok {
+			if u, ok := e.Entities.User(p.UserID); ok {
 				info.Name = displayNameUser(u)
 				info.Username = u.Username
-				peers[info.ID] = &tg.InputPeerUser{UserID: u.ID, AccessHash: u.AccessHash}
 				info.Left = u.Deleted
 			}
 		case *tg.PeerChat:
-			if ch, ok := chatmap[p.ChatID].(*tg.Chat); ok {
+			if ch, ok := e.Entities.Chat(p.ChatID); ok {
 				info.Name = ch.Title
 				info.IsGroup = true
 				info.Left, info.Deactivated, info.NoForwards = ch.Left, ch.Deactivated, ch.Noforwards
-				peers[info.ID] = &tg.InputPeerChat{ChatID: ch.ID}
 			} else {
 				info.Unavailable = true
 			}
 		case *tg.PeerChannel:
-			switch ch := chatmap[p.ChannelID].(type) {
-			case *tg.Channel:
+			if ch, ok := e.Entities.Channel(p.ChannelID); ok {
 				info.Name = ch.Title
 				info.Username = ch.Username
 				for _, un := range ch.Usernames {
@@ -123,10 +100,12 @@ func (c *TGClientImpl) GetDialogs(ctx context.Context) ([]TGDialog, error) {
 				info.IsChannel = true
 				info.IsGroup = ch.Megagroup
 				info.Left, info.NoForwards = ch.Left, ch.Noforwards
-				peers[info.ID] = &tg.InputPeerChannel{ChannelID: ch.ID, AccessHash: ch.AccessHash}
-			default:
+			} else {
 				info.Unavailable = true
 			}
+		}
+		if e.Peer != nil {
+			peers[info.ID] = e.Peer
 		}
 		if info.Name == "" {
 			info.Name = strconv.FormatInt(info.ID, 10)

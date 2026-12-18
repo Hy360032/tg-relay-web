@@ -498,6 +498,7 @@ func (l *Login) runFlow(ctx context.Context, done chan struct{}, apiID, apiHash,
 		if dErr != nil {
 			return &flowError{msg: "Telegram 登录或读取频道超时，请重新登录"}
 		}
+		wrap.rs.AdoptDialogs(dialogs)
 		infos := make([]DialogInfo, 0)
 		for _, d := range dialogs {
 			if d.IsChannel || d.IsGroup {

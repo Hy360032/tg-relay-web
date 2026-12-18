@@ -294,6 +294,11 @@ func (s *RuleState) refresh(ctx context.Context, client TGClient) error {
 	if err != nil {
 		return err
 	}
+	s.applyLocked(list)
+	return nil
+}
+
+func (s *RuleState) applyLocked(list []TGDialog) {
 	aliases := map[string]string{}
 	dialogs := map[int64]TGDialog{}
 	for _, dlg := range list {
@@ -314,7 +319,13 @@ func (s *RuleState) refresh(ctx context.Context, client TGClient) error {
 	}
 	s.aliases, s.dialogs = aliases, dialogs
 	s.expiry = time.Now().Add(60 * time.Second)
-	return nil
+}
+
+// AdoptDialogs seeds the rule cache from the dialog list fetched at login.
+func (s *RuleState) AdoptDialogs(list []TGDialog) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.applyLocked(list)
 }
 
 func (s *RuleState) claim(key string) bool {
