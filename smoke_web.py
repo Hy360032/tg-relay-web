@@ -72,6 +72,7 @@ def check():
                 page.check('#login-remember')
                 page.press('#login-password', 'Enter')
                 page.wait_for_selector('#driveState:text("未连接")')
+                assert page.inner_text('#appVersion').startswith('v1.0.0')
                 assert page.evaluate("JSON.parse(localStorage.getItem('yundi.login.remember') || 'null')") == {'username':'admin','password':password}
                 assert page.url.endswith('#home')
                 for width in [1366,1920,390]:
@@ -82,6 +83,9 @@ def check():
                         page.click(f'nav a[href="#{path}"]')
                         page.wait_for_selector('#'+path)
                         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+                        if path == 'settings' and width == 1366:
+                            xs = page.eval_on_selector_all('#admin .setting-row .state', 'els => els.map(e => Math.round(e.getBoundingClientRect().left))')
+                            assert len(xs) == 2 and xs[0] == xs[1], xs
                         if os.getenv('PREVIEW'):
                             page.screenshot(path=f'{os.environ["PREVIEW"]}/{path}-{width}.png', full_page=True)
                 page.click('#drive-manage')
