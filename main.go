@@ -16,10 +16,10 @@ import (
 
 func init() {
 	if v := strings.TrimSpace(os.Getenv("APP_COMMIT")); v != "" {
-		if len(v) > 7 {
-			v = v[:7]
-		}
 		appCommit = v
+	}
+	if len(appCommit) > 7 {
+		appCommit = appCommit[:7]
 	}
 }
 
