@@ -75,19 +75,23 @@ func normalizeRule(row any, index int) (Rule, error) {
 	}
 	rule := Rule{Name: "", Enabled: true, Source: "", Target: "", Include: "", Exclude: "", Prefix: "", Spoiler: false, Direct: false}
 	_, hasDirect := m["direct"]
-	if v, ok := m["name"].(string); ok {
-		rule.Name = v
-	} else if m["name"] != nil {
-		return Rule{}, ruleErr("字段类型不正确，频道和私聊 ID 请用字符串")
+	if val, exists := m["name"]; exists {
+		if v, ok := val.(string); ok {
+			rule.Name = v
+		} else {
+			return Rule{}, ruleErr("字段类型不正确，频道和私聊 ID 请用字符串")
+		}
 	}
-	if v, ok := m["enabled"].(bool); ok {
-		rule.Enabled = v
-	} else if m["enabled"] != nil {
-		return Rule{}, ruleErr("字段类型不正确，频道和私聊 ID 请用字符串")
+	if val, exists := m["enabled"]; exists {
+		if v, ok := val.(bool); ok {
+			rule.Enabled = v
+		} else {
+			return Rule{}, ruleErr("字段类型不正确，频道和私聊 ID 请用字符串")
+		}
 	}
 	for _, f := range []string{"source", "target", "include", "exclude", "prefix"} {
-		v := m[f]
-		if v == nil {
+		v, exists := m[f]
+		if !exists {
 			continue
 		}
 		s, ok := v.(string)
@@ -110,10 +114,12 @@ func normalizeRule(row any, index int) (Rule, error) {
 			rule.Prefix = strings.TrimSpace(s)
 		}
 	}
-	if v, ok := m["spoiler"].(bool); ok {
-		rule.Spoiler = v
-	} else if m["spoiler"] != nil {
-		return Rule{}, ruleErr("字段类型不正确，频道和私聊 ID 请用字符串")
+	if val, exists := m["spoiler"]; exists {
+		if v, ok := val.(bool); ok {
+			rule.Spoiler = v
+		} else {
+			return Rule{}, ruleErr("字段类型不正确，频道和私聊 ID 请用字符串")
+		}
 	}
 	if hasDirect {
 		v, ok := m["direct"].(bool)
