@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -32,7 +33,7 @@ func proxyDialFunc(p *parsedProxy) (dcs.DialFunc, error) {
 		if p.user != "" {
 			auth = &xproxy.Auth{User: p.user, Password: p.pass}
 		}
-		d, err := xproxy.SOCKS5("tcp", p.addr, auth, xproxy.Direct)
+		d, err := xproxy.SOCKS5("tcp", p.addr, auth, &net.Dialer{Timeout: 15 * time.Second})
 		if err != nil {
 			return nil, err
 		}
@@ -41,15 +42,27 @@ func proxyDialFunc(p *parsedProxy) (dcs.DialFunc, error) {
 		}); ok {
 			return cd.DialContext, nil
 		}
-		return func(ctx context.Context, network, addr string) (net.Conn, error) {
-			return d.Dial(network, addr)
-		}, nil
+		return nil, errors.New("SOCKS5 dialer does not support cancellation")
 	}
 	if p.scheme == "http" {
 		return func(ctx context.Context, network, addr string) (net.Conn, error) {
-			d := &net.Dialer{Timeout: 15 * time.Second}
+			ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+			defer cancel()
+			d := &net.Dialer{}
 			conn, err := d.DialContext(ctx, "tcp", p.addr)
 			if err != nil {
+				return nil, err
+			}
+			established := false
+			defer func() {
+				if !established {
+					_ = conn.Close()
+				}
+			}()
+			stopCancel := context.AfterFunc(ctx, func() { _ = conn.Close() })
+			defer stopCancel()
+			deadline, _ := ctx.Deadline()
+			if err := conn.SetDeadline(deadline); err != nil {
 				return nil, err
 			}
 			req := fmt.Sprintf("CONNECT %s HTTP/1.1\r\nHost: %s\r\n", addr, addr)
@@ -59,19 +72,23 @@ func proxyDialFunc(p *parsedProxy) (dcs.DialFunc, error) {
 			}
 			req += "\r\n"
 			if _, err := conn.Write([]byte(req)); err != nil {
-				conn.Close()
 				return nil, err
 			}
 			br := bufio.NewReader(conn)
 			resp, err := http.ReadResponse(br, &http.Request{Method: http.MethodConnect})
 			if err != nil {
-				conn.Close()
 				return nil, err
 			}
-			if resp.StatusCode != 200 {
-				conn.Close()
-				return nil, fmt.Errorf("proxy CONNECT failed: %s", resp.Status)
+			if resp.StatusCode != http.StatusOK {
+				return nil, fmt.Errorf("proxy CONNECT failed: HTTP %d", resp.StatusCode)
 			}
+			if !stopCancel() || ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
+			if err := conn.SetDeadline(time.Time{}); err != nil {
+				return nil, err
+			}
+			established = true
 			return &bufferedConn{Conn: conn, r: br}, nil
 		}, nil
 	}
