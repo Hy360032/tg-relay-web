@@ -1,16 +1,22 @@
-FROM python:3.14-slim
+# Go 版云递：多阶段构建，最终镜像是单个静态二进制（scratch，无 shell）。
+FROM golang:1.27-alpine AS build
 ARG APP_COMMIT=
-ENV APP_COMMIT=$APP_COMMIT
-ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 DATABASE=/data/tasks.db
+ENV CGO_ENABLED=0 GOOS=linux
+WORKDIR /src
+RUN apk add --no-cache ca-certificates
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . ./
+RUN go build -p 1 -trimpath -ldflags "-s -w -X main.appCommit=${APP_COMMIT}" -o /out/yundi . \
+    && mkdir -p /out/data && chown 10001:10001 /out/data
+
+FROM scratch
+COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
+COPY --from=build /out/yundi /app/yundi
+COPY --from=build --chown=10001:10001 /out/data /data
+COPY --from=build /src/static /app/static
 WORKDIR /app
-COPY requirements.txt ./
-RUN pip install --no-cache-dir --disable-pip-version-check -r requirements.txt \
-    && mkdir -p /data && chown 10001:10001 /data
-COPY bot.py drive.py server.py tglogin.py tgrules.py vault.py admin_auth.py entrypoint.py healthcheck.py ./
-COPY static/ ./static/
-USER 10001:10001
-RUN python -c "import server"
+ENV DATABASE=/data/tasks.db
 EXPOSE 8080
-HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 CMD ["python", "healthcheck.py"]
-ENTRYPOINT ["python", "entrypoint.py"]
-CMD ["python", "-m", "uvicorn", "server:app", "--host", "0.0.0.0", "--port", "8080", "--no-access-log", "--no-proxy-headers"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 CMD ["/app/yundi", "healthcheck"]
+ENTRYPOINT ["/app/yundi"]
