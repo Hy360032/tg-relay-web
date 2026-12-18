@@ -22,6 +22,7 @@ const locations = new Map([
   ['account', {page:'settings', label:'115 网盘', tags:'Cookie CK 网盘账号', focus:'drive-dialog'}],
   ['telegram', {page:'settings', label:'Bot 配置', tags:'机器人 Token 用户 ID', focus:'bot-dialog'}],
   ['tgLogin', {page:'settings', label:'个人账号登录', tags:'Telegram API ID Hash 手机号 扫码 会话', focus:'tgLoginDialog'}],
+  ['proxy', {page:'settings', label:'Telegram 代理', tags:'网络 连接 HTTP SOCKS5 直连 Telegraph', focus:'proxy'}],
   ['admin', {page:'settings', label:'账号设置', tags:'管理员 用户名 密码 退出登录', focus:'admin-dialog'}],
 ]);
 const links = [...document.querySelectorAll('#rail a')];
@@ -233,8 +234,10 @@ async function api(path, data) {
     }
     let message = typeof result?.detail === 'string' ? result.detail : `请求失败（${response.status}），请检查输入。`;
     const fields = ['cookie','token','password','api_id','api_hash','phone','code','current_password','new_password'];
+    if (path === 'proxy') fields.push('url');
     const secrets = fields.map(key => data?.[key]).filter(Boolean).map(String).sort((a,b) => b.length - a.length);
     for (const secret of secrets) message = message.replaceAll(secret, '***');
+    if (path === 'proxy') message = message.replace(/((?:http|socks5):\/\/)[^\s/?#]+@/gi, '$1***@');
     throw new Error(message);
   }
   return result;
@@ -339,6 +342,7 @@ function render() {
   el('tgManage').textContent = tgBroken ? '重新登录' : tgReady ? '管理' : '登录';
   el('tgRelogin').textContent = tgBroken ? '重新登录' : tgReady ? '管理会话' : '登录个人账号';
   el('tgRelogin').hidden = tgReady && !tgBroken;
+  el('tg-proxy-link').hidden = !(tgBroken && (state.proxy?.valid === false || /代理/.test(tg?.message || '')));
   el('tgWarning').hidden = false;
   if (tgBroken) {
     el('tgWarningMessage').textContent = tg?.message || 'Telegram 会话异常，请重新登录。';
@@ -388,7 +392,7 @@ async function refresh({manual = false} = {}) {
     el('error').textContent = error.message;
     el('error').hidden = false;
     if (!state) {
-      for (const id of ['driveState', 'botState', 'driveSettingState', 'botSettingState', 'tgState', 'tgSettingState']) paintState(el(id), '读取失败', 'error');
+      for (const id of ['driveState', 'botState', 'driveSettingState', 'botSettingState', 'tgState', 'tgSettingState', 'proxy-state']) paintState(el(id), '读取失败', 'error');
       el('tgWarning').hidden = true;
       el('routingStatus').textContent = '刷新页面重试';
       el('emptyText').textContent = '任务记录读取失败，请刷新重试。';

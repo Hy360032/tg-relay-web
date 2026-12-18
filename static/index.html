@@ -10,6 +10,7 @@
   <script defer src="/static/monitor.js"></script>
   <script defer src="/static/routing.js"></script>
   <script defer src="/static/admin.js"></script>
+  <script defer src="/static/proxy.js"></script>
 </head>
 <body>
 <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -81,6 +82,7 @@
   <section id="monitor" aria-labelledby="title" hidden>
     <div id="tgWarning" class="session-line" role="status">
       <p id="tgWarningMessage" class="state" data-tone="neutral">正在读取个人账号状态…</p>
+      <a id="tg-proxy-link" class="quiet" href="#proxy" hidden>代理设置</a>
       <button type="button" id="tgRelogin" class="quiet" hidden>重新登录</button>
     </div>
     <p id="tgError" class="inline-error" role="alert" hidden></p>
@@ -123,6 +125,10 @@
         <li class="setting-row" id="tgLogin">
           <h3 tabindex="-1">Telegram 个人账号</h3><span id="tgName" class="setting-value mono">—</span>
           <span id="tgSettingState" class="state" data-tone="neutral">读取中</span><button id="tgManage" type="button" class="quiet" disabled>登录</button>
+        </li>
+        <li class="setting-row" id="proxy">
+          <h3 tabindex="-1">Telegram 代理</h3><span id="proxy-address" class="setting-value mono">—</span>
+          <span id="proxy-state" class="state" data-tone="neutral">读取中</span><button type="button" class="quiet" data-dialog="proxyDialog" aria-label="编辑 Telegram 代理" aria-haspopup="dialog">编辑</button>
         </li>
       </ul>
     </section>
@@ -217,6 +223,31 @@
     </form>
     <div class="dialog-actions"><button type="button" class="quiet danger-action" data-service="bot" hidden>断开连接</button></div>
   </div>
+</dialog>
+
+<dialog id="proxyDialog" aria-labelledby="proxy-title" aria-describedby="proxy-scope">
+  <div class="dialog-head"><h2 id="proxy-title" tabindex="-1" autofocus>Telegram 代理</h2><button data-close type="button" class="icon-button" aria-label="关闭代理设置"><svg aria-hidden="true"><use href="#close-icon"/></svg></button></div>
+  <form id="proxy-form" class="dialog-body" autocomplete="off" method="post" action="/api/proxy" novalidate>
+    <p id="proxy-scope">Telegram Bot、个人账号和 Telegraph 使用此设置，115 不受影响。</p>
+    <p id="proxy-current" role="status"></p>
+    <fieldset id="proxy-modes" class="proxy-modes" aria-describedby="proxy-mode-note" disabled>
+      <legend>连接方式</legend>
+      <div class="proxy-choices">
+        <label class="check-line"><input type="radio" name="mode" value="default">部署默认</label>
+        <label class="check-line"><input type="radio" name="mode" value="custom">自定义代理</label>
+        <label class="check-line"><input type="radio" name="mode" value="direct">直连</label>
+      </div>
+      <p id="proxy-mode-note" hidden></p>
+    </fieldset>
+    <div class="proxy-address-field" hidden>
+      <label for="proxy-url">代理地址</label>
+      <input id="proxy-url" class="mono" type="password" inputmode="url" autocomplete="new-password" autocapitalize="none" spellcheck="false" aria-describedby="proxy-url-hint" placeholder="socks5://proxy.example:1080" disabled>
+      <small id="proxy-url-hint">支持 HTTP 和 SOCKS5，必须填写端口。如需认证，可在地址中加入「用户名:密码@」。已保存的地址不会回填。</small>
+    </div>
+    <p id="proxy-storage-note" hidden></p>
+    <p id="proxy-error" class="inline-error" role="alert" hidden></p>
+    <div class="dialog-actions"><button id="proxy-retry" type="button" class="quiet" hidden>重新读取</button><button data-close type="button" class="quiet">取消</button><button id="proxy-save" class="primary" type="submit" disabled>保存代理</button></div>
+  </form>
 </dialog>
 
 <dialog id="tgLoginDialog" data-dialog="tgLogin" aria-labelledby="tg-login-title">
