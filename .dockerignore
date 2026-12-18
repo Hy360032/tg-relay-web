@@ -1,13 +1,6 @@
 *
-!requirements.txt
-!server.py
-!admin_auth.py
-!drive.py
-!bot.py
-!tglogin.py
-!vault.py
-!tgrules.py
-!entrypoint.py
-!healthcheck.py
+!go.mod
+!go.sum
+!*.go
 !static/
 !static/**
