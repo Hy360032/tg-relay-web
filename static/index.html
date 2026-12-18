@@ -243,6 +243,7 @@
       <label for="proxy-url">代理地址</label>
       <input id="proxy-url" class="mono" type="password" inputmode="url" autocomplete="new-password" autocapitalize="none" spellcheck="false" aria-describedby="proxy-url-hint" placeholder="socks5://proxy.example:1080" disabled>
       <small id="proxy-url-hint">支持 HTTP 和 SOCKS5，必须填写端口。如需认证，可在地址中加入「用户名:密码@」。已保存的地址不会回填。</small>
+      <div class="proxy-probe-row"><button id="proxy-probe" type="button" class="quiet">检测延迟</button><span id="proxy-probe-status" role="status" aria-live="polite"></span></div>
     </div>
     <p id="proxy-storage-note" hidden></p>
     <p id="proxy-error" class="inline-error" role="alert" hidden></p>

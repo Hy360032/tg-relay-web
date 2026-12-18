@@ -4,13 +4,28 @@
   const title = el('proxy-title'), current = el('proxy-current'), storage = el('proxy-storage-note');
   const url = el('proxy-url'), urlField = url.closest('.proxy-address-field'), error = el('proxy-error');
   const save = el('proxy-save'), retry = el('proxy-retry');
+  const probe = el('proxy-probe'), probeStatus = el('proxy-probe-status');
+  const allButtons = [...dialog.querySelectorAll('button')];
   const labels = {default:'部署默认', custom:'自定义代理', direct:'直连'};
   const notes = {
     default:'使用部署时配置的代理。部署未配置代理时，直接连接。',
     custom:'使用下方地址，覆盖部署时配置的代理。',
     direct:'不使用代理，即使部署时已配置。',
   };
-  let snapshot, loading = false, saving = false, loadId = 0;
+  let snapshot, loading = false, saving = false, loadId = 0, probing = false, probeId = 0;
+
+  function clearProbe() {
+    ++probeId;
+    probing = false;
+    probeStatus.textContent = '';
+    probeStatus.removeAttribute('data-tone');
+  }
+
+  function probeMessage(data) {
+    if (!data?.ok) return data?.message || '检测失败，请检查代理地址、端口、认证或网络';
+    const ms = Number.isInteger(data.latency_ms) && data.latency_ms >= 0 ? data.latency_ms : null;
+    return ms === null ? '连接正常' : `连接正常 · ${ms} ms`;
+  }
 
   function addressOf(data) {
     // Never render user information or a URL path in the endpoint preview.
@@ -49,7 +64,10 @@
     const editable = !!snapshot && !loading && !saving;
     modes.disabled = save.disabled = !editable;
     retry.disabled = loading || saving;
-    for (const button of dialog.querySelectorAll('[data-close]')) button.disabled = saving;
+    probe.disabled = !editable || mode !== 'custom' || probing;
+    probe.textContent = probing ? '检测中…' : '检测延迟';
+    for (const button of allButtons) button.disabled = loading || saving || probing;
+    for (const input of modes.querySelectorAll('input')) input.disabled = loading || saving || probing;
     urlField.hidden = mode !== 'custom';
     url.disabled = !editable || urlField.hidden;
     url.required = !urlField.hidden;
@@ -67,6 +85,7 @@
     if (document.activeElement === retry) title.focus({preventScroll:true});
     snapshot = null;
     loading = true;
+    clearProbe();
     form.reset();
     clearAddress();
     report();
@@ -112,11 +131,42 @@
 
   dialog.addEventListener('relay:dialog-open', load);
   retry.onclick = load;
-  modes.addEventListener('change', () => { report(); sync(); });
-  url.addEventListener('input', () => report());
+  modes.addEventListener('change', () => { clearProbe(); report(); sync(); });
+  url.addEventListener('input', () => { clearProbe(); report(); });
+  probe.onclick = async () => {
+    if (!snapshot || loading || saving || probing || !dialog.open) return;
+    const value = url.value.trim();
+    if (!validAddress(value)) {
+      report(value ? '请输入有效的 HTTP 或 SOCKS5 代理地址，并指定端口（1–65535）。' : '请输入完整的代理地址。', true);
+      url.focus();
+      return;
+    }
+    report();
+    const ticket = ++probeId;
+    probing = true;
+    probeStatus.textContent = '正在检测到 Telegram 的延迟…';
+    probeStatus.setAttribute('data-tone', 'neutral');
+    sync();
+    try {
+      const data = await api('proxy-probe', {url:value});
+      if (ticket !== probeId || !dialog.open) return;
+      probeStatus.textContent = probeMessage(data);
+      probeStatus.setAttribute('data-tone', data.ok ? 'success' : 'error');
+    } catch (problem) {
+      if (ticket === probeId && dialog.open) {
+        probeStatus.textContent = problem.message;
+        probeStatus.setAttribute('data-tone', 'error');
+      }
+    } finally {
+      if (ticket === probeId && dialog.open) {
+        probing = false;
+        sync();
+      }
+    }
+  };
   form.addEventListener('submit', async event => {
     event.preventDefault();
-    if (!snapshot || loading || saving) return;
+    if (!snapshot || loading || saving || probing) return;
     const mode = form.elements.mode.value;
     if (!Object.hasOwn(labels, mode)) return;
     const payload = {mode};
@@ -150,7 +200,7 @@
   });
 
   dialog.addEventListener('cancel', event => {
-    if (saving) event.preventDefault();
+    if (saving || probing) event.preventDefault();
     else clearAddress();
   });
   dialog.addEventListener('close', () => {
@@ -158,6 +208,7 @@
     ++loadId;
     snapshot = null;
     loading = false;
+    clearProbe();
     form.reset();
     clearAddress();
     report();
@@ -165,7 +216,7 @@
   });
   document.addEventListener('relay:beforeNavigate', event => {
     if (!dialog.open || event.defaultPrevented) return;
-    if (saving) event.preventDefault();
+    if (saving || probing) event.preventDefault();
     else { clearAddress(); dialog.close(); }
   });
   window.addEventListener('pagehide', clearAddress);
