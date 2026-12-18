@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/gotd/td/session"
@@ -82,14 +83,25 @@ func parseTGProxy(raw string) (*parsedProxy, error) {
 	if raw == "" {
 		return nil, nil
 	}
+	invalid := &LoginError{Msg: "请检查 Telegram 代理地址，仅支持 HTTP 或 SOCKS5 并需指定端口"}
+	if len(raw) > 2048 {
+		return nil, invalid
+	}
 	u, err := url.Parse(raw)
-	if err != nil || (u.Scheme != "http" && u.Scheme != "socks5") || u.Hostname() == "" || u.Port() == "" || (u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.Fragment != "" {
-		return nil, &LoginError{Msg: "请检查 Telegram 代理地址，仅支持 HTTP 或 SOCKS5 并需指定端口"}
+	if err != nil || (u.Scheme != "http" && u.Scheme != "socks5") || u.Hostname() == "" || (u.Path != "" && u.Path != "/") || u.ForceQuery || u.RawQuery != "" || strings.Contains(raw, "#") {
+		return nil, invalid
+	}
+	port, err := strconv.ParseUint(u.Port(), 10, 16)
+	if err != nil || port == 0 {
+		return nil, invalid
 	}
 	user, pass := "", ""
 	if u.User != nil {
 		user = u.User.Username()
 		pass, _ = u.User.Password()
+		if user == "" || (u.Scheme == "socks5" && (len(user) > 255 || len(pass) > 255)) {
+			return nil, invalid
+		}
 	}
 	return &parsedProxy{scheme: u.Scheme, addr: net.JoinHostPort(u.Hostname(), u.Port()), user: user, pass: pass}, nil
 }
@@ -107,6 +119,8 @@ type Login struct {
 	answerCh        chan string
 	resultCh        chan bool
 	logoutRequested bool
+	restoring       bool
+	archive         *savedLogin // Last usable session, also when the vault is disabled.
 }
 
 func NewLogin(proxy string, onMessages func(*TGClientImpl, []*TGMessage)) *Login {
@@ -125,12 +139,6 @@ func (l *Login) setState(phase, message string) {
 	l.mu.Lock()
 	l.state.Phase, l.state.Message = phase, message
 	l.state.Account, l.state.QR, l.state.Dialogs = "", "", []DialogInfo{}
-	l.mu.Unlock()
-}
-
-func (l *Login) setReady(account string, dialogs []DialogInfo) {
-	l.mu.Lock()
-	l.state = LoginState{Phase: "ready", Message: "已登录", Account: account, QR: "", Dialogs: dialogs}
 	l.mu.Unlock()
 }
 
@@ -188,10 +196,11 @@ func (l *Login) Start(apiID, apiHash string, phone *string) error {
 			return &LoginError{Msg: "请输入带 + 和国际区号的手机号"}
 		}
 	}
+	l.mu.Lock()
 	if _, err := parseTGProxy(l.proxy); err != nil {
+		l.mu.Unlock()
 		return err
 	}
-	l.mu.Lock()
 	if l.taskRunningLocked() {
 		l.mu.Unlock()
 		return &LoginError{Msg: "请先断开当前 Telegram 账号再重新登录"}
@@ -200,6 +209,7 @@ func (l *Login) Start(apiID, apiHash string, phone *string) error {
 	done := make(chan struct{})
 	l.cancel, l.done = cancel, done
 	l.logoutRequested = false
+	l.restoring = false
 	l.state = LoginState{Phase: "connecting", Message: "正在连接 Telegram", Dialogs: []DialogInfo{}}
 	l.mu.Unlock()
 	go l.runFlow(ctx, done, apiID, apiHash, ph, hasPhone, nil)
@@ -228,10 +238,11 @@ func (l *Login) Restore(data map[string]any) error {
 	if _, err := session.TelethonSession(sess); err != nil {
 		return &LoginError{Msg: "Telegram 存档无效，请重新登录"}
 	}
+	l.mu.Lock()
 	if _, err := parseTGProxy(l.proxy); err != nil {
+		l.mu.Unlock()
 		return err
 	}
-	l.mu.Lock()
 	if l.taskRunningLocked() {
 		l.mu.Unlock()
 		return &LoginError{Msg: "请先断开当前 Telegram 账号再重新登录"}
@@ -240,10 +251,57 @@ func (l *Login) Restore(data map[string]any) error {
 	done := make(chan struct{})
 	l.cancel, l.done = cancel, done
 	l.logoutRequested = false
+	l.restoring = true
 	l.state = LoginState{Phase: "connecting", Message: "正在恢复 Telegram 会话", Dialogs: []DialogInfo{}}
 	l.mu.Unlock()
 	go l.runFlow(ctx, done, apiID, apiHash, "", false, &savedLogin{apiID: apiID, apiHash: apiHash, account: account, session: sess})
 	return nil
+}
+
+func (l *Login) setProxy(raw string) {
+	l.mu.Lock()
+	l.proxy = raw
+	l.mu.Unlock()
+}
+
+func (l *Login) archivedSession() map[string]any {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.archive == nil {
+		return nil
+	}
+	return l.archive.record()
+}
+
+func (s savedLogin) record() map[string]any {
+	return map[string]any{"api_id": s.apiID, "api_hash": s.apiHash, "account": s.account, "session": s.session}
+}
+
+// Called under the service's Telegram settings lock. Wait for the old
+// transport and update manager to finish before a replacement reads their state.
+func (l *Login) pauseForProxy() error {
+	l.mu.Lock()
+	if !l.taskRunningLocked() {
+		l.mu.Unlock()
+		return nil
+	}
+	if !l.restoring && (l.state.Phase != "ready" || l.archive == nil) {
+		l.mu.Unlock()
+		return errProxyBusy
+	}
+	l.logoutRequested = false
+	l.state = LoginState{Phase: "idle", Message: "未登录", Dialogs: []DialogInfo{}}
+	cancel, done := l.cancel, l.done
+	l.mu.Unlock()
+	cancel()
+	timer := time.NewTimer(8 * time.Second)
+	defer timer.Stop()
+	select {
+	case <-done:
+		return nil
+	case <-timer.C:
+		return errProxyBusy
+	}
 }
 
 func (l *Login) Code(value string) error {
@@ -350,7 +408,15 @@ func (l *Login) runFlow(ctx context.Context, done chan struct{}, apiID, apiHash,
 		UserAccessHasher: updateStorage,
 	})
 	opts := telegram.Options{SessionStorage: store, UpdateHandler: updateManager}
-	if pp, err := parseTGProxy(l.proxy); err == nil && pp != nil {
+	l.mu.Lock()
+	rawProxy := l.proxy
+	l.mu.Unlock()
+	pp, proxyErr := parseTGProxy(rawProxy)
+	if proxyErr != nil {
+		l.setError(proxyErr.Error())
+		return
+	}
+	if pp != nil {
 		dial, e := proxyDialFunc(pp)
 		if e != nil {
 			l.setError("请检查 Telegram 代理地址，仅支持 HTTP 或 SOCKS5 并需指定端口")
@@ -364,23 +430,19 @@ func (l *Login) runFlow(ctx context.Context, done chan struct{}, apiID, apiHash,
 	l.mu.Lock()
 	l.client = wrap
 	l.mu.Unlock()
-	dummy := func() {}
-	_ = dummy
-	var selfID int64
+	var selfID atomic.Int64
 	disp.OnNewMessage(func(c context.Context, e tg.Entities, u *tg.UpdateNewMessage) error {
 		if m, ok := u.Message.(*tg.Message); ok {
-			l.incoming(wrap, m, selfID)
+			l.incoming(wrap, m, selfID.Load())
 		}
 		return nil
 	})
 	disp.OnNewChannelMessage(func(c context.Context, e tg.Entities, u *tg.UpdateNewChannelMessage) error {
 		if m, ok := u.Message.(*tg.Message); ok {
-			l.incoming(wrap, m, selfID)
+			l.incoming(wrap, m, selfID.Load())
 		}
 		return nil
 	})
-	authorized := false
-	persistent := saved != nil
 	stopRequested := false
 	err := client.Run(ctx, func(cc context.Context) error {
 		var user *tg.User
@@ -502,8 +564,7 @@ func (l *Login) runFlow(ctx context.Context, done chan struct{}, apiID, apiHash,
 				return &flowError{msg: "Telegram 会话已失效，请重新登录"}
 			}
 		}
-		authorized = true
-		selfID = user.ID
+		selfID.Store(user.ID)
 		l.setState("connecting", "登录成功，正在读取频道和群组")
 		dctx, dcancel := context.WithTimeout(cc, 90*time.Second)
 		dialogs, dErr := wrap.GetDialogs(dctx)
@@ -524,40 +585,55 @@ func (l *Login) runFlow(ctx context.Context, done chan struct{}, apiID, apiHash,
 				infos = append(infos, DialogInfo{ID: strconv.FormatInt(d.ID, 10), Name: d.Name})
 			}
 		}
+		if cc.Err() != nil {
+			return cc.Err()
+		}
+		archive := savedLogin{apiID: apiID, apiHash: apiHash, account: strconv.FormatInt(user.ID, 10)}
+		if sd, e := (&session.Loader{Storage: store}).Load(cc); e == nil {
+			archive.session = encodeTelethonString(sd)
+		}
+		if archive.session == "" && saved != nil {
+			archive.session = saved.session
+		}
 		if l.onSession != nil {
-			sd, e := (&session.Loader{Storage: store}).Load(cc)
-			if e == nil {
-				if serr := l.onSession(map[string]any{"api_id": apiID, "api_hash": apiHash, "session": encodeTelethonString(sd), "account": strconv.FormatInt(user.ID, 10)}); serr != nil {
-					return &flowError{msg: "Telegram 会话保存失败，请检查持久化设置后重试"}
-				}
-				persistent = true
-			} else {
+			if archive.session == "" || l.onSession(archive.record()) != nil {
 				return &flowError{msg: "Telegram 会话保存失败，请检查持久化设置后重试"}
 			}
 		}
-		l.setReady(strconv.FormatInt(user.ID, 10), infos)
+		l.mu.Lock()
+		if archive.session != "" && !l.logoutRequested {
+			l.archive = &archive
+		}
+		if l.state.Phase != "idle" && cc.Err() == nil {
+			l.state = LoginState{Phase: "ready", Message: "已登录", Account: archive.account, Dialogs: infos}
+		}
+		l.mu.Unlock()
 		mgrCtx, mgrCancel := context.WithCancel(cc)
 		mgrDone := make(chan error, 1)
 		go func() {
 			mgrDone <- updateManager.Run(mgrCtx, client.API(), user.ID, updates.AuthOptions{IsBot: user.Bot})
 		}()
+		var managerErr error
 		select {
 		case <-cc.Done():
+			mgrCancel()
+			<-mgrDone
 		case <-client.Done():
-		case e := <-mgrDone:
-			if e != nil && !errors.Is(e, context.Canceled) && cc.Err() == nil {
-				mgrCancel()
-				return &flowError{msg: loginErrorText(e)}
-			}
+			mgrCancel()
+			<-mgrDone
+		case managerErr = <-mgrDone:
 		}
 		mgrCancel()
 		l.mu.Lock()
-		doLogout := l.logoutRequested || !persistent
+		doLogout := l.logoutRequested
 		l.mu.Unlock()
-		if authorized && doLogout {
+		if doLogout {
 			lctx, lcancel := context.WithTimeout(context.Background(), 8*time.Second)
 			_, _ = client.LogOut(lctx)
 			lcancel()
+		}
+		if managerErr != nil && !errors.Is(managerErr, context.Canceled) && cc.Err() == nil {
+			return &flowError{msg: loginErrorText(managerErr)}
 		}
 		return &flowError{msg: "Telegram 连接已断开，请重新登录"}
 	})
@@ -760,6 +836,9 @@ func (l *Login) Shutdown()    { _ = l.stop(false) }
 func (l *Login) stop(logout bool) error {
 	l.mu.Lock()
 	l.logoutRequested = logout
+	if logout {
+		l.archive = nil
+	}
 	done := l.done
 	cancel := l.cancel
 	client := l.client

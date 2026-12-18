@@ -10,13 +10,12 @@ import (
 	"os"
 	"regexp"
 	"sort"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
 )
 
-const AppVersion = "1.0.2"
+const AppVersion = "1.0.3"
 
 var appCommit = ""
 
@@ -185,8 +184,12 @@ type Service struct {
 	enabled       bool
 	monitorStatus string
 
-	settingsLock sync.Mutex
-	tgLock       sync.Mutex
+	settingsLock  sync.Mutex
+	tgLock        sync.Mutex
+	proxy         proxyConfig     // guarded by mu
+	proxyDefault  string          // fixed at startup
+	proxyRevision uint64          // guarded by settingsLock
+	botConfig     *botCredentials // guarded by settingsLock after startup
 
 	queue      chan *job
 	workerStop chan struct{}
@@ -279,7 +282,13 @@ func NewService(database string) (*Service, error) {
 		return nil, err
 	}
 	s.rules = rules
-	s.tg = NewLogin(getenv("TG_PROXY", ""), s.onMessages)
+	s.proxyDefault = getenv("TG_PROXY", "")
+	s.proxy, err = loadProxy(vault)
+	if err != nil {
+		db.Close()
+		return nil, err
+	}
+	s.tg = NewLogin(s.telegramProxy(), s.onMessages)
 	if vault.Enabled() {
 		s.tg.onSession = s.saveSession
 	}
@@ -349,84 +358,49 @@ func (s *Service) Restore(ctx context.Context) {
 	if !s.vault.Enabled() {
 		return
 	}
-	connect := func(name string) {
-		item, err := s.vault.Get(name)
-		if err != nil || item == nil {
-			return
-		}
+	if item, err := s.vault.Get("drive"); err == nil && item != nil {
+		cookie, _ := item["cookie"].(string)
+		accountWant, _ := item["account"].(string)
 		s.mu.Lock()
-		s.saved[name] = true
+		s.saved["drive"] = true
 		s.mu.Unlock()
 		ctx2, cancel := context.WithTimeout(ctx, 15*time.Second)
-		defer cancel()
-		done := make(chan struct{})
-		failed := false
-		go func() {
-			defer close(done)
-			if name == "drive" {
-				cookie, _ := item["cookie"].(string)
-				accountWant, _ := item["account"].(string)
-				drive, err := NewDrive(cookie)
-				if err != nil {
-					failed = true
-					return
-				}
-				account, err := drive.Account(ctx2)
-				if err != nil || account != accountWant {
-					failed = true
-					return
-				}
+		drive, err := NewDrive(cookie)
+		ready := false
+		if err == nil {
+			account, err := drive.Account(ctx2)
+			if err == nil && account == accountWant {
 				s.mu.Lock()
 				s.drive, s.account = drive, account
 				s.mu.Unlock()
-			} else {
-				token, _ := item["token"].(string)
-				owner, _ := item["owner"].(string)
-				id, _ := item["id"].(string)
-				ownerN, e := strconv.ParseInt(owner, 10, 64)
-				if e != nil {
-					failed = true
-					return
-				}
-				bot, e := NewBot(token, ownerN, getenv("TG_PROXY", ""))
-				if e != nil {
-					failed = true
-					return
-				}
-				username, e := bot.Check(ctx2)
-				if e != nil || id != bot.botID {
-					failed = true
-					return
-				}
-				s.mu.Lock()
-				s.bot, s.owner, s.botID = username, owner, id
-				s.mu.Unlock()
-				s.startListener(bot)
+				ready = true
 			}
-		}()
-		select {
-		case <-done:
-		case <-ctx2.Done():
-			failed = true
 		}
-		if failed {
+		cancel()
+		if !ready {
 			s.mu.Lock()
-			s.recovery[name] = "自动连接失败，请检查网络或重新连接"
+			s.recovery["drive"] = "自动连接失败，请检查网络或重新连接"
 			s.mu.Unlock()
 		}
 	}
-	connect("drive")
-	connect("bot")
+	if item, err := s.vault.Get("bot"); err == nil && item != nil {
+		token, _ := item["token"].(string)
+		owner, _ := item["owner"].(string)
+		id, _ := item["id"].(string)
+		s.settingsLock.Lock()
+		s.botConfig = &botCredentials{token, owner, id}
+		s.mu.Lock()
+		s.saved["bot"] = true
+		s.mu.Unlock()
+		s.restoreBot(ctx, *s.botConfig)
+		s.settingsLock.Unlock()
+	}
 	item, err := s.vault.Get("telegram")
 	if err == nil && item != nil {
 		s.mu.Lock()
 		s.saved["telegram"] = true
 		s.mu.Unlock()
-		if e := s.tg.Restore(item); e != nil {
-			s.mu.Lock()
-			s.monitorStatus = "会话恢复失败，请重新登录"
-			s.mu.Unlock()
-		}
+		s.restoreTelegram(item)
 	}
 }
 
@@ -505,7 +479,7 @@ func (s *Service) SubmitChannel(ctx context.Context, text string) (int, error) {
 	s.mu.RLock()
 	drive := s.drive
 	s.mu.RUnlock()
-	links, warning := ResolveLinks(text, getenv("TG_PROXY", ""))
+	links, warning := ResolveLinks(text, s.telegramProxy())
 	s.mu.RLock()
 	still := s.drive == drive
 	s.mu.RUnlock()
@@ -586,6 +560,7 @@ func (s *Service) State() map[string]any {
 		"folder": s.folder, "version": AppVersion, "commit": appCommit, "tasks": tasks,
 	}
 	s.mu.RUnlock()
+	payload["proxy"] = s.proxyState()
 	return payload
 }
 
@@ -734,6 +709,14 @@ func (s *Service) stopBot() {
 }
 
 func (s *Service) Close() {
+	s.settingsLock.Lock()
+	defer s.settingsLock.Unlock()
+	s.tgLock.Lock()
+	defer s.tgLock.Unlock()
+	if s.closed {
+		return
+	}
+	s.closed = true
 	s.mu.Lock()
 	s.enabled = false
 	s.mu.Unlock()

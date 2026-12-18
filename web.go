@@ -208,6 +208,8 @@ func (a *App) api(w http.ResponseWriter, r *http.Request, action string) {
 			writeJSON(w, 200, routes)
 		case "monitor":
 			writeJSON(w, 200, a.svc.Monitor())
+		case "proxy":
+			writeJSON(w, 200, a.svc.proxyState())
 		case "state":
 			state := a.svc.State()
 			if acct, ok := r.Context().Value(appCtxKey{}).(*Account); ok && acct != nil {
@@ -226,6 +228,10 @@ func (a *App) api(w http.ResponseWriter, r *http.Request, action string) {
 	}
 	if strings.HasPrefix(action, "tg-") {
 		a.telegram(w, r, action, data)
+		return
+	}
+	if action == "proxy" {
+		a.saveProxy(w, data)
 		return
 	}
 	if action == "routing" {
@@ -329,7 +335,8 @@ func (a *App) api(w http.ResponseWriter, r *http.Request, action string) {
 			return
 		}
 		ownerN, _ := strconv.ParseInt(owner, 10, 64)
-		bot, err := NewBot(getStr(data, "token"), ownerN, os.Getenv("TG_PROXY"))
+		token := getStr(data, "token")
+		bot, err := NewBot(token, ownerN, a.svc.telegramProxy())
 		if err != nil {
 			a.fail(w, 400, "机器人验证失败，请检查 Token、网络代理和 Webhook 设置")
 			return
@@ -339,11 +346,12 @@ func (a *App) api(w http.ResponseWriter, r *http.Request, action string) {
 			a.fail(w, 400, "机器人验证失败，请检查 Token、网络代理和 Webhook 设置")
 			return
 		}
-		if err := a.svc.remember("bot", map[string]any{"token": getStr(data, "token"), "owner": owner, "id": bot.botID}); err != nil {
+		if err := a.svc.remember("bot", map[string]any{"token": token, "owner": owner, "id": bot.botID}); err != nil {
 			a.fail(w, 503, "加密存储不可用，请检查密钥和数据卷，未确认保存")
 			return
 		}
 		a.svc.stopBot()
+		a.svc.botConfig = &botCredentials{token, owner, bot.botID}
 		a.svc.mu.Lock()
 		a.svc.bot, a.svc.owner, a.svc.status, a.svc.botID = name, owner, "正在连接", bot.botID
 		a.svc.mu.Unlock()
@@ -377,7 +385,11 @@ func (a *App) api(w http.ResponseWriter, r *http.Request, action string) {
 	case "disconnect":
 		service := getStr(data, "service")
 		if service == "bot" {
-			_ = a.svc.forget("bot")
+			if err := a.svc.forget("bot"); err != nil {
+				a.fail(w, 503, "未能删除 Bot 存档，请检查加密存储")
+				return
+			}
+			a.svc.botConfig = nil
 			a.svc.stopBot()
 		} else if service == "drive" {
 			_ = a.svc.forget("drive")
@@ -455,7 +467,7 @@ func (a *App) submit(w http.ResponseWriter, r *http.Request, data map[string]any
 		a.fail(w, 400, "请先连接 115")
 		return
 	}
-	links, warning := ResolveLinks(getStr(data, "text"), os.Getenv("TG_PROXY"))
+	links, warning := ResolveLinks(getStr(data, "text"), a.svc.telegramProxy())
 	if a.svc.driveValue() != drive {
 		a.fail(w, 409, "解析期间 115 连接已变更，请重新提交")
 		return
