@@ -93,5 +93,5 @@ ssh -N -L 18115:127.0.0.1:18115 用户名@NAS地址
 
 - 在原目录更新源码并运行 `docker compose up -d --build --wait`。保留原 Compose 项目名、数据卷、密钥卷和本机网络设置。首次登录后可以清掉本机配置中的初始密码再重建容器。
 - 分开备份 `relay-data` 与 `relay-key`，迁移时同时恢复这两个卷。`docker compose down -v` 会删除对应卷，遗失密钥会导致已保存的接入凭据无法恢复。
-- 忘记后台密码时，在部署目录执行 `docker compose exec relay python -m admin_auth reset`，按提示输入新密码。刷新网页登录。该命令只更新管理账号，接入设置与任务数据存放于同一数据卷的其他表。
+- 忘记后台密码时，在部署目录执行 `docker compose exec relay /app/yundi reset-admin`，按提示输入新密码。刷新网页登录。该命令只更新管理账号，接入设置与任务数据存放于同一数据卷的其他表。
 - Bot 没有回复时，检查代理、绑定用户 ID、Bot 私聊和其他轮询实例。转存或离线失败时，先查 115 的任务状态，再核对分享提取码、目录与配额。
