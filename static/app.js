@@ -355,6 +355,7 @@ function render() {
   el('hint').hidden = !!state.drive;
   el('hint').textContent = '先连接 115 再提交链接';
   el('admin-name').textContent = state.admin_username || '—';
+  el('appVersion').textContent = state.version ? `v${state.version}${state.commit ? ' · ' + state.commit : ''}` : '—';
   paintState(el('adminSettingState'), '已登录', 'success');
   renderTasks();
   controls();
