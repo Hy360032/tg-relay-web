@@ -126,7 +126,7 @@ func TestWebAccessAndLogin(t *testing.T) {
 	resp2, body2 := s.get(t, "/api/state")
 	var state map[string]any
 	_ = json.Unmarshal(body2, &state)
-	if resp2.StatusCode != 200 || state["version"] != "1.0.2" || state["admin_username"] != "admin" {
+	if resp2.StatusCode != 200 || state["version"] != "1.0.3" || state["admin_username"] != "admin" {
 		t.Fatalf("state: %d %s", resp2.StatusCode, body2)
 	}
 	if _, ok := state["tasks"].([]any); !ok {
