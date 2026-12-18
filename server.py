@@ -22,6 +22,8 @@ from vault import Vault, VaultError
 from tgrules import RuleError, dispatch, test_target, validate
 
 STATIC = Path(__file__).resolve().parent / 'static'
+APP_VERSION = '1.0.0'
+APP_COMMIT = os.environ.get('APP_COMMIT', '').strip()[:7]
 logging.getLogger('httpx').setLevel(logging.WARNING)
 logging.getLogger('httpcore').setLevel(logging.WARNING)
 logging.getLogger('telethon').setLevel(logging.CRITICAL)
@@ -228,7 +230,8 @@ class Service:
                                   FROM history ORDER BY id DESC LIMIT 100''')
         return dict(drive=self.account, bot=self.bot, status=self.status, owner=self.owner,
                     persistent=self.vault.enabled, saved=sorted(self.saved), recovery=self.recovery,
-                    folder=self.folder, tasks=[dict(zip(('id','time','kind','source','state','message'), r)) for r in rows])
+                    folder=self.folder, version=APP_VERSION, commit=APP_COMMIT,
+                    tasks=[dict(zip(('id','time','kind','source','state','message'), r)) for r in rows])
 
     def save_routes(self, routes):
         share = routes['share']['folder']
