@@ -6,6 +6,7 @@
   const rows = () => [...container.querySelectorAll('.tg-rule')];
   let current, dirty = false, editorDirty = false, posting = false, pending = false, generation = 0, poll, editing = null;
   const ready = () => current?.phase === 'ready';
+  const channelReady = () => typeof telegramChannelReady === 'function' ? telegramChannelReady(current) : ready() && (!current?.channel_sync || current.channel_sync === 'ready');
   const active = () => !page.hidden || dialog.open;
 
   function report(message = '') {
@@ -81,14 +82,16 @@
   function sync() {
     const loggedOut = !current || !ready();
     for (const id of ['tgByPhone','tgByQr','tgStart','tgConfirmCode','tgVerify']) el(id).disabled = posting;
-    toggle.disabled = posting || loggedOut;
+    toggle.disabled = posting || loggedOut || !channelReady();
+    const testAction = editor.querySelector('.tg-test');
+    if (testAction) testAction.disabled = !editing || posting || !channelReady();
     rows().forEach(row => row.querySelector('[name=enabled]').disabled = posting);
     el('tgAdd').disabled = posting || !current;
     el('tgAddCommand').disabled = posting || !current;
     el('tgCount').textContent = `${rows().length} 条`;
     el('tgDirty').textContent = dirty ? '有未保存的修改' : '总开关与规则一起保存。';
     el('tgEmpty').hidden = !!rows().length;
-    el('tgSave').disabled = posting || !current || !dirty;
+    el('tgSave').disabled = posting || !current || !dirty || (ready() && !channelReady());
     if (editor.open) fields.disabled = posting;
   }
 
@@ -137,7 +140,7 @@
       editor.close('delete');
       sync();
     };
-    test.disabled = !row || posting;
+    test.disabled = !row || posting || !channelReady();
     test.onclick = () => {
       const parsed = buildRule();
       const validation = validateRule(parsed);
@@ -215,7 +218,8 @@
       rule.enabled = row.querySelector('[name=enabled]').checked;
       return rule;
     });
-    const enabled = ready() && toggle.checked;
+    if (ready() && !channelReady()) return notify(current.channel_message || '频道同步尚未完成，规则暂不能保存。');
+    const enabled = channelReady() && toggle.checked;
     if (enabled && !rules.some(rule => rule.enabled)) {
       return notify('请至少启用一条转发规则。');
     }
@@ -230,7 +234,7 @@
     const changedRules = first || JSON.stringify(data.rules) !== JSON.stringify(current.rules);
     current = {...data, qr:''};
     if (!dirty && changedRules) renderRules(data.rules);
-    if (!ready() || !data.enabled) toggle.checked = false;
+    if (!channelReady() || !data.enabled) toggle.checked = false;
     else if (!dirty) toggle.checked = !!data.enabled;
     if (['connecting','qr','code','password'].includes(data.phase) && !dialog.open) dialog.showModal();
     el('tgCredentials').hidden = !['idle','error'].includes(data.phase);
@@ -238,7 +242,12 @@
     el('tgTwoFactor').hidden = data.phase !== 'password';
     el('tgStop').hidden = data.phase === 'idle' && !data.saved;
     el('tgStop').textContent = ready() ? '断开连接' : data.saved ? '清除已存会话' : '停止登录';
-    el('tgStorage').textContent = data.persistent ? '会话已加密保存，重启后会尝试恢复。' : '会话仅在内存保存，重启后需重新登录。';
+    el('tgStorage').textContent = data.persistent && data.saved ? '会话已加密保存，重启后会尝试恢复。' : data.persistent ? '会话尚未持久化，重启后需重新登录。' : '会话仅在内存保存，重启后需重新登录。';
+    if (typeof acceptTelegramMonitor === 'function') acceptTelegramMonitor(data);
+    else if (typeof renderTelegramStatus === 'function') renderTelegramStatus(data);
+    const canReconnect = ['idle','error'].includes(data.phase) && !!data.saved;
+    el('tgReconnect').hidden = !canReconnect;
+    el('tgReconnect').disabled = posting;
     const scan = el('tgScan');
     scan.hidden = !dialog.open || data.phase !== 'qr' || !/^data:image\/png;base64,/.test(data.qr);
     if (scan.hidden) el('tgQr')?.remove();
@@ -258,7 +267,7 @@
 
   function schedule() {
     clearTimeout(poll);
-    if (active() && !document.hidden) poll = setTimeout(load, ['qr','connecting','code','password'].includes(current?.phase) ? 1800 : 6500);
+    if (active() && !document.hidden) poll = setTimeout(load, ['qr','connecting','code','password'].includes(current?.phase) ? 1800 : ['syncing','retrying'].includes(current?.channel_sync) ? 1500 : 6500);
   }
 
   async function load(manual = false) {
@@ -332,6 +341,7 @@
   el('tgStop').onclick = () => {
     if ((!ready() && !current?.saved) || confirm('断开 Telegram、清除已存会话并停止转发？规则将保留。')) send('tg-stop', {});
   };
+  el('tgReconnect').onclick = () => send('tg-reconnect', {});
   form.elements.direct.onchange = () => updateEditorHint();
   form.elements.target.oninput = () => updateEditorHint();
   form.elements.prefix.oninput = () => updateEditorHint();

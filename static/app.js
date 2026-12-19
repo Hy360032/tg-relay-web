@@ -11,6 +11,7 @@ const localTime = new Intl.DateTimeFormat('zh-CN', {
 const shortTime = new Intl.DateTimeFormat('zh-CN', {month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23'});
 let state, busy = false, revision = 0, timer, refreshing = false;
 let authRedirecting = false, signingOut = false;
+let latestTelegramMonitor = null, latestTelegramMonitorAt = 0;
 
 const pages = {home:'工作台', monitor:'万能转发', settings:'设置'};
 const locations = new Map([
@@ -308,7 +309,51 @@ function controls() {
   el('refresh').disabled = refreshing || busy;
 }
 
+function telegramChannelReady(tg) {
+  return tg?.phase === 'ready' && (!tg.channel_sync || tg.channel_sync === 'ready');
+}
+
+function renderTelegramStatus(tg = {}) {
+  const accountReady = tg.phase === 'ready';
+  const channelReady = telegramChannelReady(tg);
+  const listening = accountReady && channelReady && !!tg.enabled;
+  const authBroken = tg.phase === 'error';
+  const accountText = listening ? '监听中' : accountReady ? '已登录' : authBroken || tg.saved ? '会话异常' : '未登录';
+  const accountTone = listening || accountReady ? 'success' : authBroken || tg.saved ? 'error' : 'neutral';
+  paintState(el('tgState'), accountText, accountTone);
+  paintState(el('tgSettingState'), accountText, accountTone);
+  el('tgName').textContent = tg.account || '—';
+  el('tgManage').textContent = authBroken || (!accountReady && tg.saved) ? '重新登录' : accountReady ? '管理' : '登录';
+  el('tgRelogin').textContent = authBroken || (!accountReady && tg.saved) ? '重新登录' : accountReady ? '管理会话' : '登录个人账号';
+  el('tgRelogin').hidden = accountReady && !authBroken;
+  el('tg-proxy-link').hidden = !(authBroken && (state.proxy?.valid === false || /代理/.test(tg.message || '')));
+  el('tgWarning').hidden = false;
+  const accountMessage = accountReady ? `个人账号已登录${tg.account ? ` · ${tg.account}` : ''}` : authBroken ? (tg.message || 'Telegram 会话异常，请重新登录。') : '个人账号未登录';
+  el('tgWarningMessage').textContent = accountMessage;
+  paintState(el('tgWarningMessage'), accountMessage, accountReady ? 'success' : authBroken ? 'error' : 'neutral');
+  el('tgPhase').textContent = tg.message || (accountReady ? `已登录 · ${tg.account || '个人账号'}` : '尚未登录');
+  const channelSync = tg.channel_sync;
+  const channelText = channelSync === 'syncing' ? (tg.channel_message || '频道同步中，完成后即可启用监听') :
+    channelSync === 'retrying' ? (tg.channel_message || '频道同步暂不可用，后台正在重试') :
+    channelSync === 'ready' ? '频道已就绪，可启用监听' :
+    accountReady ? (tg.channel_message || '账号已登录') : '登录个人账号后可同步频道';
+  el('tgChannelStatus').textContent = channelText;
+  el('tgMessage').textContent = accountReady && tg.channel_sync && tg.channel_sync !== 'ready' ? (tg.channel_message || channelText) : '';
+  el('tgStatus').textContent = listening ? '正在监听已启用的频道规则' : channelSync === 'syncing' ? '账号已登录，等待频道同步完成' : channelSync === 'retrying' ? '账号已登录，频道同步将在后台重试' : accountReady ? '账号已登录，监听已关闭' : '登录个人账号后可监听频道';
+  el('tgError').textContent = authBroken && !tg.saved ? tg.message || '读取个人账号会话失败，请重试。' : '';
+  el('tgError').hidden = !el('tgError').textContent;
+  return {accountReady, channelReady, listening};
+}
+
+function acceptTelegramMonitor(tg) {
+  latestTelegramMonitor = tg;
+  latestTelegramMonitorAt = Date.now();
+  if (state) state.tg = tg;
+  renderTelegramStatus(tg);
+}
+
 function render() {
+  if (latestTelegramMonitor && Date.now() - latestTelegramMonitorAt < 20000) state.tg = latestTelegramMonitor;
   el('storageMode').textContent = state.persistent ? '已开启加密保存' : '仅本次运行保留接入';
   for (const service of Object.keys(services)) {
     const isBot = service === 'bot', name = state[service];
@@ -331,31 +376,7 @@ function render() {
     disconnect.textContent = name ? '断开连接' : '清除已存凭据';
     if (isBot) el('botInfo').textContent = [name, state.owner && `用户 ID：${state.owner}`, reason].filter(Boolean).join(' · ');
   }
-  const tg = state.tg;
-  const tgReady = tg?.phase === 'ready';
-  const tgListening = !!tg?.enabled && tgReady;
-  const tgBroken = !tgReady && (tg?.phase === 'error' || tg?.saved);
-  const tgText = tgListening ? '监听中' : tgReady ? '已登录' : tgBroken ? '会话异常' : '未登录';
-  paintState(el('tgState'), tgText, tgListening || tgReady ? 'success' : tgBroken ? 'error' : 'neutral');
-  paintState(el('tgSettingState'), tgText, tgListening || tgReady ? 'success' : tgBroken ? 'error' : 'neutral');
-  el('tgName').textContent = tg?.account || '—';
-  el('tgManage').textContent = tgBroken ? '重新登录' : tgReady ? '管理' : '登录';
-  el('tgRelogin').textContent = tgBroken ? '重新登录' : tgReady ? '管理会话' : '登录个人账号';
-  el('tgRelogin').hidden = tgReady && !tgBroken;
-  el('tg-proxy-link').hidden = !(tgBroken && (state.proxy?.valid === false || /代理/.test(tg?.message || '')));
-  el('tgWarning').hidden = false;
-  if (tgBroken) {
-    el('tgWarningMessage').textContent = tg?.message || 'Telegram 会话异常，请重新登录。';
-    paintState(el('tgWarningMessage'), tg?.message || 'Telegram 会话异常，请重新登录。', 'error');
-  } else {
-    const message = tgListening ? '频道监听中' : tgReady ? '个人账号已登录' : '个人账号未登录';
-    el('tgWarningMessage').textContent = message;
-    paintState(el('tgWarningMessage'), message, tgListening || tgReady ? 'success' : 'neutral');
-  }
-  el('tgPhase').textContent = tg?.message || (tgReady ? `已登录 · ${tg.account}` : '尚未登录');
-  el('tgStatus').textContent = tgListening ? '正在监听已启用的频道规则' : tgReady ? '账号已登录，监听已关闭' : '登录个人账号后可监听频道';
-  el('tgError').textContent = state.tg?.phase === 'error' && !state.tg?.saved ? state.tg.message || '读取个人账号会话失败，请重试。' : '';
-  el('tgError').hidden = !el('tgError').textContent;
+  renderTelegramStatus(state.tg);
   el('hint').hidden = !!state.drive;
   el('hint').textContent = '先连接 115 再提交链接';
   el('admin-name').textContent = state.admin_username || '—';
@@ -463,13 +484,6 @@ el('drive-manage').onclick = () => el('drive-dialog').showModal();
 el('bot-manage').onclick = () => el('bot-dialog').showModal();
 el('tgManage').onclick = () => el('tgLoginDialog').showModal();
 el('tgRelogin').onclick = async () => {
-  if (state?.tg?.saved && state.tg.phase !== 'ready') {
-    if (!confirm('清除失效的已存会话，然后重新登录？')) return;
-    el('tgLoginDialog').showModal();
-    try { await api('tg-stop', {}); await refresh(); }
-    catch (error) { notify(error.message); }
-    return;
-  }
   el('tgLoginDialog').showModal();
 };
 document.querySelectorAll('[data-dialog]').forEach(button => {

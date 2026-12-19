@@ -87,7 +87,7 @@
     </div>
     <p id="tgError" class="inline-error" role="alert" hidden></p>
     <div class="listen-line">
-      <div><h2>频道监听</h2><p id="tgStatus">正在读取监听状态…</p></div>
+      <div><h2>频道监听</h2><p id="tgStatus">正在读取监听状态…</p><p id="tgChannelStatus" class="muted" role="status">正在读取频道同步状态…</p></div>
       <label class="switch-control"><span class="visually-hidden">频道监听总开关</span><input type="checkbox" role="switch" class="switch" id="tgEnabled" disabled></label>
     </div>
     <section class="forward-rules" aria-labelledby="rules-heading">
@@ -276,7 +276,7 @@
       <div class="dialog-actions"><button id="tgVerify" class="primary" type="submit">确认登录</button></div>
     </form>
     <p id="tgLoginError" class="inline-error" role="alert" hidden></p>
-    <div class="session-footer"><p id="tgStorage" class="muted"></p><button type="button" id="tgStop" class="quiet danger-action" hidden>断开连接</button></div>
+    <div class="session-footer"><p id="tgStorage" class="muted"></p><button type="button" id="tgReconnect" class="quiet" hidden>重连已存会话</button><button type="button" id="tgStop" class="quiet danger-action" hidden>断开连接</button></div>
   </div>
 </dialog>
 
