@@ -161,7 +161,15 @@ func runServer() {
 	}()
 	cert, key := "/tls/cert.pem", "/tls/key.pem"
 	if fileExists(cert) && fileExists(key) {
-		err = srv.ListenAndServeTLS(cert, key)
+		// Load the key pair on every handshake, so acme.sh renewals go live
+		// without restarting the container.
+		srv.TLSConfig = &tls.Config{
+			GetCertificate: func(*tls.ClientHelloInfo) (*tls.Certificate, error) {
+				pair, err := tls.LoadX509KeyPair(cert, key)
+				return &pair, err
+			},
+		}
+		err = srv.ListenAndServeTLS("", "")
 	} else {
 		err = srv.ListenAndServe()
 	}

@@ -49,3 +49,19 @@ services:
     cap_add: [CHOWN, SETGID, SETUID]
     security_opt:
       - no-new-privileges:true
+
+  # 用 Let's Encrypt 签正式证书（Cloudflare DNS-01，内网无需开放端口）。
+  # 首次部署按 docs/https-letsencrypt.md 执行一次签发，之后自动续期；
+  # yundi 每次握手重新读取证书，续期后无需重启即生效。
+  acme:
+    image: neilpang/acme.sh:latest
+    container_name: yundi-acme
+    restart: unless-stopped
+    environment:
+      CF_Token: "${CF_Token:-}"
+      CF_Account_ID: "${CF_Account_ID:-}"
+      CF_Zone_ID: "${CF_Zone_ID:-}"
+    volumes:
+      - ./acme:/acme.sh
+      - ./tls:/tls
+    command: daemon
