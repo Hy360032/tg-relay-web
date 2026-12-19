@@ -7,6 +7,9 @@ name: yundi
 services:
   yundi:
     image: ghcr.io/hy360032/yundi:latest
+    # latest 标签下 Compose 即使 pull_policy=missing 也会尝试拉取；
+    # 写死 never，更新时先 docker compose pull 再 up -d。
+    pull_policy: never
     container_name: yundi
     init: true
     restart: unless-stopped
