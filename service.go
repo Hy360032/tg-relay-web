@@ -299,11 +299,11 @@ func NewService(database string) (*Service, error) {
 	return s, nil
 }
 
-func (s *Service) remember(name string, data map[string]any) error {
+func (s *Service) remember(ctx context.Context, name string, data map[string]any) error {
 	if !s.vault.Enabled() {
 		return nil
 	}
-	if err := s.vault.Set(name, data); err != nil {
+	if err := s.vault.Set(ctx, name, data); err != nil {
 		return err
 	}
 	s.mu.Lock()
@@ -324,8 +324,8 @@ func (s *Service) forget(name string) error {
 	return nil
 }
 
-func (s *Service) saveSession(data map[string]any) error {
-	if err := s.remember("telegram", data); err != nil {
+func (s *Service) saveSession(ctx context.Context, data map[string]any) error {
+	if err := s.remember(ctx, "telegram", data); err != nil {
 		return err
 	}
 	wanted, _ := s.vault.Get("listener")
@@ -405,18 +405,20 @@ func (s *Service) Restore(ctx context.Context) {
 }
 
 type MonitorState struct {
-	Phase      string       `json:"phase"`
-	Message    string       `json:"message"`
-	Account    string       `json:"account"`
-	QR         string       `json:"qr"`
-	Dialogs    []DialogInfo `json:"dialogs"`
-	Enabled    bool         `json:"enabled"`
-	Rules      []Rule       `json:"rules"`
-	Status     string       `json:"status"`
-	Persistent bool         `json:"persistent"`
-	Saved      bool         `json:"saved"`
-	Bot        string       `json:"bot"`
-	Owner      string       `json:"owner"`
+	Phase          string       `json:"phase"`
+	Message        string       `json:"message"`
+	Account        string       `json:"account"`
+	QR             string       `json:"qr"`
+	Dialogs        []DialogInfo `json:"dialogs"`
+	ChannelSync    string       `json:"channel_sync,omitempty"`
+	ChannelMessage string       `json:"channel_message,omitempty"`
+	Enabled        bool         `json:"enabled"`
+	Rules          []Rule       `json:"rules"`
+	Status         string       `json:"status"`
+	Persistent     bool         `json:"persistent"`
+	Saved          bool         `json:"saved"`
+	Bot            string       `json:"bot"`
+	Owner          string       `json:"owner"`
 }
 
 func (s *Service) Monitor() MonitorState {
@@ -434,6 +436,7 @@ func (s *Service) Monitor() MonitorState {
 		rules = []Rule{}
 	}
 	return MonitorState{Phase: info.Phase, Message: info.Message, Account: info.Account, QR: info.QR, Dialogs: info.Dialogs,
+		ChannelSync: info.ChannelSync, ChannelMessage: info.ChannelMessage,
 		Enabled: en, Rules: rules, Status: status, Persistent: persistent, Saved: saved, Bot: bot, Owner: owner}
 }
 

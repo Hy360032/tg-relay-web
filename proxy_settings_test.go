@@ -190,7 +190,7 @@ func TestProxySwitchReconnectsWithoutLosingSavedSession(t *testing.T) {
 	authKey := bytes.Repeat([]byte{1}, 256)
 	saved := savedLogin{apiID: "123", apiHash: strings.Repeat("a", 32), account: "456",
 		session: encodeTelethonString(&session.Data{DC: 2, Addr: "192.0.2.1:443", AuthKey: authKey})}
-	if err := svc.remember("telegram", saved.record()); err != nil {
+	if err := svc.remember(context.Background(), "telegram", saved.record()); err != nil {
 		t.Fatal(err)
 	}
 	svc.Restore(context.Background())

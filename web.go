@@ -329,7 +329,7 @@ func (a *App) api(w http.ResponseWriter, r *http.Request, action string) {
 			}
 			return
 		}
-		if err := a.svc.remember("drive", map[string]any{"cookie": cookie, "account": account}); err != nil {
+		if err := a.svc.remember(r.Context(), "drive", map[string]any{"cookie": cookie, "account": account}); err != nil {
 			a.fail(w, 503, "加密存储不可用，请检查密钥和数据卷，未确认保存")
 			return
 		}
@@ -355,7 +355,7 @@ func (a *App) api(w http.ResponseWriter, r *http.Request, action string) {
 			a.fail(w, 400, "机器人验证失败，请检查 Token、网络代理和 Webhook 设置")
 			return
 		}
-		if err := a.svc.remember("bot", map[string]any{"token": token, "owner": owner, "id": bot.botID}); err != nil {
+		if err := a.svc.remember(r.Context(), "bot", map[string]any{"token": token, "owner": owner, "id": bot.botID}); err != nil {
 			a.fail(w, 503, "加密存储不可用，请检查密钥和数据卷，未确认保存")
 			return
 		}

@@ -46,11 +46,13 @@ type DialogInfo struct {
 }
 
 type LoginState struct {
-	Phase   string       `json:"phase"`
-	Message string       `json:"message"`
-	Account string       `json:"account"`
-	QR      string       `json:"qr"`
-	Dialogs []DialogInfo `json:"dialogs"`
+	Phase          string       `json:"phase"`
+	Message        string       `json:"message"`
+	Account        string       `json:"account"`
+	QR             string       `json:"qr"`
+	Dialogs        []DialogInfo `json:"dialogs"`
+	ChannelSync    string       `json:"channel_sync,omitempty"`
+	ChannelMessage string       `json:"channel_message,omitempty"`
 }
 
 type loginSessionStore struct {
@@ -117,7 +119,7 @@ func parseTGProxy(raw string) (*parsedProxy, error) {
 type Login struct {
 	proxy      string
 	onMessages func(*TGClientImpl, []*TGMessage)
-	onSession  func(map[string]any) error
+	onSession  func(context.Context, map[string]any) error
 
 	mu              sync.Mutex
 	state           LoginState
@@ -147,6 +149,7 @@ func (l *Login) setState(phase, message string) {
 	l.mu.Lock()
 	l.state.Phase, l.state.Message = phase, message
 	l.state.Account, l.state.QR, l.state.Dialogs = "", "", []DialogInfo{}
+	l.state.ChannelSync, l.state.ChannelMessage = "", ""
 	l.mu.Unlock()
 }
 
@@ -415,7 +418,8 @@ func (l *Login) runFlow(ctx context.Context, done chan struct{}, apiID, apiHash,
 		AccessHasher:     updateStorage,
 		UserAccessHasher: updateStorage,
 	})
-	opts := telegram.Options{SessionStorage: store, UpdateHandler: updateManager}
+	opts := telegram.Options{SessionStorage: store, UpdateHandler: updateManager,
+		OnAuthLost: func(_ context.Context, err error) error { return err }}
 	l.mu.Lock()
 	rawProxy := l.proxy
 	l.mu.Unlock()
@@ -451,7 +455,6 @@ func (l *Login) runFlow(ctx context.Context, done chan struct{}, apiID, apiHash,
 		}
 		return nil
 	})
-	stopRequested := false
 	err := client.Run(ctx, func(cc context.Context) error {
 		var user *tg.User
 		var err error
@@ -498,7 +501,7 @@ func (l *Login) runFlow(ctx context.Context, done chan struct{}, apiID, apiHash,
 				for {
 					code, ok := l.ask(authCtx, "code", hint)
 					if !ok {
-						return &flowError{msg: "Telegram 登录或读取频道超时，请重新登录"}
+						return &flowError{msg: "Telegram 登录超时，请重新开始"}
 					}
 					l.setState("connecting", "正在验证登录码")
 					a, e := client.Auth().SignIn(authCtx, phone, code, hash)
@@ -572,30 +575,10 @@ func (l *Login) runFlow(ctx context.Context, done chan struct{}, apiID, apiHash,
 				return &flowError{msg: "Telegram 会话已失效，请重新登录"}
 			}
 		}
-		selfID.Store(user.ID)
-		l.setState("connecting", "登录成功，正在读取频道和群组")
-		dctx, dcancel := context.WithTimeout(cc, 90*time.Second)
-		dialogs, dErr := wrap.GetDialogs(dctx)
-		dcancel()
-		if dErr != nil {
-			return &flowError{msg: "Telegram 登录或读取频道超时，请重新登录"}
-		}
-		wrap.rs.AdoptDialogs(dialogs)
-		for _, d := range dialogs {
-			if d.IsChannel && d.Pts > 0 {
-				channelID := -d.ID - 1000000000000
-				_ = updateManager.TrackChannel(cc, channelID, d.AccessHash, d.Pts)
-			}
-		}
-		infos := make([]DialogInfo, 0)
-		for _, d := range dialogs {
-			if d.IsChannel || d.IsGroup {
-				infos = append(infos, DialogInfo{ID: strconv.FormatInt(d.ID, 10), Name: d.Name})
-			}
-		}
 		if cc.Err() != nil {
 			return cc.Err()
 		}
+		selfID.Store(user.ID)
 		archive := savedLogin{apiID: apiID, apiHash: apiHash, account: strconv.FormatInt(user.ID, 10)}
 		if sd, e := (&session.Loader{Storage: store}).Load(cc); e == nil {
 			archive.session = encodeTelethonString(sd)
@@ -603,35 +586,10 @@ func (l *Login) runFlow(ctx context.Context, done chan struct{}, apiID, apiHash,
 		if archive.session == "" && saved != nil {
 			archive.session = saved.session
 		}
-		if l.onSession != nil {
-			if archive.session == "" || l.onSession(archive.record()) != nil {
-				return &flowError{msg: "Telegram 会话保存失败，请检查持久化设置后重试"}
-			}
+		if err := l.finishAuthorization(cc, wrap, archive); err != nil {
+			return err
 		}
-		l.mu.Lock()
-		if archive.session != "" && !l.logoutRequested {
-			l.archive = &archive
-		}
-		if l.state.Phase != "idle" && cc.Err() == nil {
-			l.state = LoginState{Phase: "ready", Message: "已登录", Account: archive.account, Dialogs: infos}
-		}
-		l.mu.Unlock()
-		mgrCtx, mgrCancel := context.WithCancel(cc)
-		mgrDone := make(chan error, 1)
-		go func() {
-			mgrDone <- updateManager.Run(mgrCtx, client.API(), user.ID, updates.AuthOptions{IsBot: user.Bot})
-		}()
-		var managerErr error
-		select {
-		case <-cc.Done():
-			mgrCancel()
-			<-mgrDone
-		case <-client.Done():
-			mgrCancel()
-			<-mgrDone
-		case managerErr = <-mgrDone:
-		}
-		mgrCancel()
+		syncErr := l.runChannelSync(cc, wrap, updateManager, user)
 		l.mu.Lock()
 		doLogout := l.logoutRequested
 		l.mu.Unlock()
@@ -640,38 +598,27 @@ func (l *Login) runFlow(ctx context.Context, done chan struct{}, apiID, apiHash,
 			_, _ = client.LogOut(lctx)
 			lcancel()
 		}
-		if managerErr != nil && !errors.Is(managerErr, context.Canceled) && cc.Err() == nil {
-			return &flowError{msg: loginErrorText(managerErr)}
+		if syncErr != nil {
+			return syncErr
 		}
 		return &flowError{msg: "Telegram 连接已断开，请重新登录"}
 	})
 	l.mu.Lock()
-	stopRequested = l.logoutRequested
-	phase := l.state.Phase
+	defer l.mu.Unlock()
 	if l.client == wrap {
 		l.client = nil
 		l.answerCh, l.resultCh = nil, nil
-	}
-	l.mu.Unlock()
-	_ = stopRequested
-	if stopRequested {
-		// The caller asked to stop: try to revoke at Telegram from a live connection context.
-	}
-	if phase != "idle" {
-		if err != nil {
-			var fe *flowError
-			if errors.As(err, &fe) {
-				if fe.msg == "Telegram 连接已断开，请重新登录" && stopRequested {
-					// stopping; state already idle
-				} else {
-					l.setError(fe.msg)
-				}
-			} else {
-				l.setError(loginErrorText(err))
+		if l.state.Phase != "idle" && ctx.Err() == nil {
+			msg := loginErrorText(err)
+			var failure *flowError
+			if errors.As(err, &failure) {
+				msg = failure.msg
+			} else if l.state.Phase == "ready" && !telegramSessionLost(err) {
+				msg = "Telegram 连接已断开，可重连已存会话"
 			}
+			l.state = LoginState{Phase: "error", Message: msg, Dialogs: []DialogInfo{}}
 		}
 	}
-	// A replacement flow may already own l.client: never clear it here.
 }
 
 func (l *Login) twoFactor(ctx context.Context, client *telegram.Client) (*tg.User, error) {
@@ -679,7 +626,7 @@ func (l *Login) twoFactor(ctx context.Context, client *telegram.Client) (*tg.Use
 	for {
 		value, ok := l.ask(ctx, "password", message)
 		if !ok {
-			return nil, &flowError{msg: "Telegram 登录或读取频道超时，请重新登录"}
+			return nil, &flowError{msg: "Telegram 登录超时，请重新开始"}
 		}
 		l.setState("connecting", "正在验证密码")
 		a, err := client.Auth().Password(ctx, value)
@@ -710,7 +657,10 @@ func loginErrorText(err error) string {
 		return "Telegram 连接异常，请检查网络、代理和 API 设置"
 	}
 	if errors.Is(err, context.DeadlineExceeded) {
-		return "Telegram 登录或读取频道超时，请重新登录"
+		return "Telegram 登录超时，请重试"
+	}
+	if telegramSessionLost(err) {
+		return "Telegram 会话已失效，请重新登录"
 	}
 	if d, ok := tgerr.AsFloodWait(err); ok {
 		return fmt.Sprintf("Telegram 限流，请等待 %d 秒后再试", int(d.Seconds()))
@@ -739,17 +689,34 @@ func loginErrorText(err error) string {
 }
 
 func encodeTelethonString(d *session.Data) string {
-	host, ps, err := net.SplitHostPort(d.Addr)
-	if err != nil {
+	if len(d.AuthKey) != 256 || d.DC <= 0 || d.DC > 255 {
 		return ""
 	}
-	portN, err := strconv.Atoi(ps)
-	if err != nil || portN <= 0 || portN > 65535 {
-		return ""
+	var ip net.IP
+	var portN int
+	if host, ps, err := net.SplitHostPort(d.Addr); err == nil {
+		ip = net.ParseIP(host)
+		portN, _ = strconv.Atoi(ps)
 	}
-	ip := net.ParseIP(host)
-	if ip == nil || len(d.AuthKey) != 256 || d.DC <= 0 || d.DC > 255 {
-		return ""
+	// gotd saves the DC number and config, but not Addr for a fresh key.
+	// StringSession requires an address, so choose a production endpoint
+	// for the authorized DC, not the address of the proxy or an old DC.
+	if ip == nil || portN <= 0 || portN > 65535 {
+		ip = nil
+		for _, options := range [][]tg.DCOption{d.Config.DCOptions, dcs.Prod().Options} {
+			for _, endpoint := range dcs.FindPrimaryDCs(options, d.DC, false) {
+				if candidate := net.ParseIP(endpoint.IPAddress); candidate != nil && endpoint.Port > 0 && endpoint.Port <= 65535 {
+					ip, portN = candidate, endpoint.Port
+					break
+				}
+			}
+			if ip != nil {
+				break
+			}
+		}
+		if ip == nil {
+			return ""
+		}
 	}
 	ipb := ip.To4()
 	if ipb == nil {
@@ -770,7 +737,7 @@ func encodeTelethonString(d *session.Data) string {
 
 func (l *Login) incoming(wrap *TGClientImpl, m *tg.Message, selfID int64) {
 	l.mu.Lock()
-	if l.client != wrap || l.state.Phase != "ready" {
+	if l.client != wrap || l.state.Phase != "ready" || l.state.ChannelSync != channelSyncReady {
 		l.mu.Unlock()
 		return
 	}
@@ -809,7 +776,7 @@ var albumBuf = map[string][]*TGMessage{}
 
 func (l *Login) deliver(wrap *TGClientImpl, msgs []*TGMessage) {
 	l.mu.Lock()
-	if l.client != wrap || l.state.Phase != "ready" {
+	if l.client != wrap || l.state.Phase != "ready" || l.state.ChannelSync != channelSyncReady {
 		l.mu.Unlock()
 		return
 	}

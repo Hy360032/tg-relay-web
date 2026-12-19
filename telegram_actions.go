@@ -99,6 +99,37 @@ func (a *App) telegram(w http.ResponseWriter, r *http.Request, action string, da
 			return
 		}
 		message = "已提交两步验证"
+	case "tg-reconnect":
+		st := svc.tg.State()
+		if st.Phase != "idle" && st.Phase != "error" {
+			a.fail(w, 400, "请先断开当前账号再重连已存会话")
+			return
+		}
+		item, err := svc.vault.Get("telegram")
+		if err != nil {
+			a.tgFailure(w, err)
+			return
+		}
+		if item == nil {
+			item = svc.tg.archivedSession()
+		}
+		if item == nil {
+			a.fail(w, 400, "没有可重连的已存会话，请重新登录")
+			return
+		}
+		svc.mu.Lock()
+		svc.enabled = false
+		svc.monitorStatus = ""
+		svc.mu.Unlock()
+		if err := svc.tg.Restore(item); err != nil {
+			svc.tg.setError(err.Error())
+			svc.mu.Lock()
+			svc.monitorStatus = "会话恢复失败，请检查代理设置或重新登录"
+			svc.mu.Unlock()
+			a.tgFailure(w, err)
+			return
+		}
+		message = "正在重连已存会话"
 	case "tg-stop":
 		svc.mu.Lock()
 		svc.enabled = false
@@ -132,6 +163,10 @@ func (a *App) telegram(w http.ResponseWriter, r *http.Request, action string, da
 			st := svc.tg.State()
 			if st.Phase != "ready" {
 				a.fail(w, 400, "请先登录 Telegram 个人账号")
+				return
+			}
+			if st.ChannelSync != channelSyncReady {
+				a.fail(w, 400, "频道同步尚未完成，请稍后重试")
 				return
 			}
 			anyOn := false
@@ -181,7 +216,7 @@ func (a *App) telegram(w http.ResponseWriter, r *http.Request, action string, da
 			return
 		}
 		account := svc.tg.State().Account
-		if err := svc.vault.Set("listener", map[string]any{"enabled": enabled, "account": account}); err != nil {
+		if err := svc.vault.Set(ctx, "listener", map[string]any{"enabled": enabled, "account": account}); err != nil {
 			_ = tx.Rollback()
 			a.tgFailure(w, err)
 			return

@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"crypto/rand"
 	"database/sql"
 	"errors"
@@ -85,7 +86,7 @@ func TestVaultDisabled(t *testing.T) {
 		t.Fatalf("NewVault(disabled) = %v, %v", v, err)
 	}
 	sample := map[string]any{"credential": "marker"}
-	if err := v.Set("test", sample); err != nil {
+	if err := v.Set(context.Background(), "test", sample); err != nil {
 		t.Fatal(err)
 	}
 	if err := v.Delete("test"); err != nil {
@@ -119,11 +120,11 @@ func TestVaultFreshNonceAndRestart(t *testing.T) {
 	marker := strings.Repeat("a1", 32)
 	sample := map[string]any{"credential": marker, "nested": []any{"内容", float64(5), false}}
 	name := "测试\x00/🦋"
-	if err := v.Set(name, sample); err != nil {
+	if err := v.Set(context.Background(), name, sample); err != nil {
 		t.Fatal(err)
 	}
 	first := vaultTestRows(t, db)[0]
-	if err := v.Set(name, sample); err != nil {
+	if err := v.Set(context.Background(), name, sample); err != nil {
 		t.Fatal(err)
 	}
 	second := vaultTestRows(t, db)[0]
@@ -243,7 +244,7 @@ func TestVaultWrongKeyNeverOverwrites(t *testing.T) {
 	}
 	marker := strings.Repeat("b2", 32)
 	sample := map[string]any{"credential": marker, "nested": []any{"内容", float64(5), false}}
-	if err := v.Set("one", sample); err != nil {
+	if err := v.Set(context.Background(), "one", sample); err != nil {
 		t.Fatal(err)
 	}
 	before := vaultTestRows(t, db)
@@ -254,8 +255,8 @@ func TestVaultWrongKeyNeverOverwrites(t *testing.T) {
 	}
 	actions := []func() error{
 		func() error { _, err := other.Get("one"); return err },
-		func() error { return other.Set("one", map[string]any{}) },
-		func() error { return other.Set("two", map[string]any{}) },
+		func() error { return other.Set(context.Background(), "one", map[string]any{}) },
+		func() error { return other.Set(context.Background(), "two", map[string]any{}) },
 		func() error { return other.Delete("one") },
 	}
 	for i, action := range actions {
@@ -286,10 +287,10 @@ func TestVaultSwapAndTamper(t *testing.T) {
 		t.Fatal(err)
 	}
 	sample := map[string]any{"credential": "marker", "nested": []any{"内容", float64(5), false}}
-	if err := v.Set("one", sample); err != nil {
+	if err := v.Set(context.Background(), "one", sample); err != nil {
 		t.Fatal(err)
 	}
-	if err := v.Set("two", map[string]any{"other": float64(2)}); err != nil {
+	if err := v.Set(context.Background(), "two", map[string]any{"other": float64(2)}); err != nil {
 		t.Fatal(err)
 	}
 	for _, pair := range [][2]string{{"one", "temp"}, {"two", "one"}, {"temp", "two"}} {
@@ -308,7 +309,7 @@ func TestVaultSwapAndTamper(t *testing.T) {
 		t.Fatal(err)
 	}
 	damaged := vaultTestRows(t, db)
-	if err := v.Set("one", sample); err == nil {
+	if err := v.Set(context.Background(), "one", sample); err == nil {
 		t.Fatal("set succeeded over tampered vault")
 	} else {
 		vaultTestWantError(t, err, vaultSaveMessage)
@@ -333,16 +334,16 @@ func TestVaultSerializationFailureKeepsRecordAndCallerTransaction(t *testing.T) 
 		t.Fatal(err)
 	}
 	sample := map[string]any{"credential": "marker", "nested": []any{"内容", float64(5), false}}
-	if err := v.Set("one", sample); err != nil {
+	if err := v.Set(context.Background(), "one", sample); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.Exec(`BEGIN`); err != nil {
 		t.Fatal(err)
 	}
-	if err := v.Set("two", map[string]any{}); err != nil {
+	if err := v.Set(context.Background(), "two", map[string]any{}); err != nil {
 		t.Fatal(err)
 	}
-	if err := v.Set("one", map[string]any{"bad": func() {}}); err == nil {
+	if err := v.Set(context.Background(), "one", map[string]any{"bad": func() {}}); err == nil {
 		t.Fatal("unserializable value accepted")
 	} else {
 		vaultTestWantError(t, err, vaultSaveMessage)

@@ -228,8 +228,7 @@ func (v *Vault) Get(name string) (map[string]any, error) {
 // writeRecord runs the write inside SAVEPOINT vault_write: the same snapshot
 // it is about to change is fully verified first. Any failure rolls the
 // savepoint back without touching the caller's transaction.
-func (v *Vault) writeRecord(query string, args ...any) error {
-	ctx := context.Background()
+func (v *Vault) writeRecord(ctx context.Context, query string, args ...any) error {
 	conn, err := v.db.Conn(ctx)
 	if err != nil {
 		return err
@@ -274,7 +273,7 @@ func vaultJSON(data map[string]any) ([]byte, error) {
 	return out, nil
 }
 
-func (v *Vault) Set(name string, data map[string]any) error {
+func (v *Vault) Set(ctx context.Context, name string, data map[string]any) error {
 	if !v.enabled {
 		return nil
 	}
@@ -290,7 +289,7 @@ func (v *Vault) Set(name string, data map[string]any) error {
 		return newVaultError(vaultSaveMessage)
 	}
 	sealed := v.aead.Seal(nil, nonce, payload, vaultAAD(name))
-	if err := v.writeRecord(`INSERT INTO vault(name,nonce,ciphertext) VALUES(?,?,?)
+	if err := v.writeRecord(ctx, `INSERT INTO vault(name,nonce,ciphertext) VALUES(?,?,?)
                            ON CONFLICT(name) DO UPDATE SET nonce=excluded.nonce,
                            ciphertext=excluded.ciphertext`, name, nonce, sealed); err != nil {
 		return newVaultError(vaultSaveMessage)
@@ -302,7 +301,7 @@ func (v *Vault) Delete(name string) error {
 	if !v.enabled {
 		return nil
 	}
-	if err := v.writeRecord(`DELETE FROM vault WHERE name=?`, name); err != nil {
+	if err := v.writeRecord(context.Background(), `DELETE FROM vault WHERE name=?`, name); err != nil {
 		return newVaultError(vaultDeleteMessage)
 	}
 	return nil

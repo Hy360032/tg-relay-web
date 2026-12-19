@@ -146,7 +146,7 @@ func (s *Service) applyProxy(c proxyConfig) (ProxyState, error) {
 		if c.mode == "custom" {
 			data["url"] = c.url
 		}
-		err = s.vault.Set(proxyRecord, data)
+		err = s.vault.Set(context.Background(), proxyRecord, data)
 	}
 	if err != nil {
 		s.restoreTelegram(item)

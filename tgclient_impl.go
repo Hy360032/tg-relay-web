@@ -61,13 +61,19 @@ func dialogLists(res tg.MessagesDialogsClass) ([]tg.DialogClass, []tg.ChatClass,
 
 // GetDialogs fetches the dialog list (used by login state and rule aliases).
 func (c *TGClientImpl) GetDialogs(ctx context.Context) ([]TGDialog, error) {
-	elems, err := qdialogs.NewQueryBuilder(c.api).GetDialogs().BatchSize(100).Collect(ctx)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]TGDialog, 0, len(elems))
+	ctx, cancel := context.WithTimeout(ctx, dialogRequestTimeout)
+	defer cancel()
+	return c.collectDialogs(ctx, qdialogs.NewQueryBuilder(c.api).GetDialogs())
+}
+
+func (c *TGClientImpl) collectDialogs(ctx context.Context, query qdialogs.Query) ([]TGDialog, error) {
+	// Start fetching pages directly; Collect would issue an extra count RPC.
+	iter := qdialogs.NewIterator(query, 100)
+	out := make([]TGDialog, 0, 100)
+	seen := map[int64]struct{}{}
 	peers := map[int64]tg.InputPeerClass{}
-	for _, e := range elems {
+	for iter.Next(ctx) {
+		e := iter.Value()
 		d, ok := e.Dialog.(*tg.Dialog)
 		if !ok {
 			continue
@@ -111,7 +117,16 @@ func (c *TGClientImpl) GetDialogs(ctx context.Context) ([]TGDialog, error) {
 		if info.Name == "" {
 			info.Name = strconv.FormatInt(info.ID, 10)
 		}
-		out = append(out, info)
+		if _, exists := seen[info.ID]; !exists {
+			seen[info.ID] = struct{}{}
+			out = append(out, info)
+		}
+	}
+	if err := iter.Err(); err != nil {
+		return nil, err
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
 	c.mu.Lock()
 	c.peers = peers
