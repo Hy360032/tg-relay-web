@@ -182,12 +182,13 @@ func (v *Vault) decryptRecord(name string, nonce, ciphertext []byte) (map[string
 	return data, nil
 }
 
-type vaultQueryer interface {
+type vaultExecer interface {
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
 	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
 }
 
 // verifyRows proves every stored row decrypts under the loaded key.
-func (v *Vault) verifyRows(ctx context.Context, q vaultQueryer) error {
+func (v *Vault) verifyRows(ctx context.Context, q vaultExecer) error {
 	rows, err := q.QueryContext(ctx, `SELECT name,nonce,ciphertext FROM vault`)
 	if err != nil {
 		return err
@@ -225,34 +226,29 @@ func (v *Vault) Get(name string) (map[string]any, error) {
 	return data, nil
 }
 
-// writeRecord runs the write inside SAVEPOINT vault_write: the same snapshot
-// it is about to change is fully verified first. Any failure rolls the
-// savepoint back without touching the caller's transaction.
-func (v *Vault) writeRecord(ctx context.Context, query string, args ...any) error {
-	conn, err := v.db.Conn(ctx)
-	if err != nil {
-		return err
-	}
-	defer conn.Close()
-
-	if _, err := conn.ExecContext(ctx, "SAVEPOINT vault_write"); err != nil {
+// writeRecord runs the write on the given connection or transaction inside
+// SAVEPOINT vault_write: the same snapshot it is about to change is fully
+// verified first. Any failure rolls the savepoint back without touching the
+// caller's transaction.
+func (v *Vault) writeRecord(ctx context.Context, db vaultExecer, query string, args ...any) error {
+	if _, err := db.ExecContext(ctx, "SAVEPOINT vault_write"); err != nil {
 		return err
 	}
 	released := false
 	defer func() {
 		if !released {
-			_, _ = conn.ExecContext(context.Background(), "ROLLBACK TO vault_write")
-			_, _ = conn.ExecContext(context.Background(), "RELEASE vault_write")
+			_, _ = db.ExecContext(context.Background(), "ROLLBACK TO vault_write")
+			_, _ = db.ExecContext(context.Background(), "RELEASE vault_write")
 		}
 	}()
 
-	if err := v.verifyRows(ctx, conn); err != nil {
+	if err := v.verifyRows(ctx, db); err != nil {
 		return err
 	}
-	if _, err := conn.ExecContext(ctx, query, args...); err != nil {
+	if _, err := db.ExecContext(ctx, query, args...); err != nil {
 		return err
 	}
-	if _, err := conn.ExecContext(ctx, "RELEASE vault_write"); err != nil {
+	if _, err := db.ExecContext(ctx, "RELEASE vault_write"); err != nil {
 		return err
 	}
 	released = true
@@ -273,25 +269,57 @@ func vaultJSON(data map[string]any) ([]byte, error) {
 	return out, nil
 }
 
+func (v *Vault) seal(name string, data map[string]any) (nonce, sealed []byte, err error) {
+	if data == nil {
+		return nil, nil, newVaultError(vaultSaveMessage)
+	}
+	payload, err := vaultJSON(data)
+	if err != nil {
+		return nil, nil, newVaultError(vaultSaveMessage)
+	}
+	nonce = make([]byte, 12)
+	if _, err := rand.Read(nonce); err != nil {
+		return nil, nil, newVaultError(vaultSaveMessage)
+	}
+	sealed = v.aead.Seal(nil, nonce, payload, vaultAAD(name))
+	return nonce, sealed, nil
+}
+
+const vaultUpsert = `INSERT INTO vault(name,nonce,ciphertext) VALUES(?,?,?)
+                    ON CONFLICT(name) DO UPDATE SET nonce=excluded.nonce,
+                    ciphertext=excluded.ciphertext`
+
 func (v *Vault) Set(ctx context.Context, name string, data map[string]any) error {
 	if !v.enabled {
 		return nil
 	}
-	if data == nil {
-		return newVaultError(vaultSaveMessage)
-	}
-	payload, err := vaultJSON(data)
+	nonce, sealed, err := v.seal(name, data)
 	if err != nil {
+		return err
+	}
+	conn, err := v.db.Conn(ctx)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	if err := v.writeRecord(ctx, conn, vaultUpsert, name, nonce, sealed); err != nil {
 		return newVaultError(vaultSaveMessage)
 	}
-	nonce := make([]byte, 12)
-	if _, err := rand.Read(nonce); err != nil {
-		return newVaultError(vaultSaveMessage)
+	return nil
+}
+
+// SetInTx writes the record on the caller's transaction connection, so it
+// never grabs a second pooled connection. With SetMaxOpenConns(1), calling
+// Set from inside a transaction would otherwise deadlock forever.
+func (v *Vault) SetInTx(ctx context.Context, tx *sql.Tx, name string, data map[string]any) error {
+	if !v.enabled {
+		return nil
 	}
-	sealed := v.aead.Seal(nil, nonce, payload, vaultAAD(name))
-	if err := v.writeRecord(ctx, `INSERT INTO vault(name,nonce,ciphertext) VALUES(?,?,?)
-                           ON CONFLICT(name) DO UPDATE SET nonce=excluded.nonce,
-                           ciphertext=excluded.ciphertext`, name, nonce, sealed); err != nil {
+	nonce, sealed, err := v.seal(name, data)
+	if err != nil {
+		return err
+	}
+	if err := v.writeRecord(ctx, tx, vaultUpsert, name, nonce, sealed); err != nil {
 		return newVaultError(vaultSaveMessage)
 	}
 	return nil
@@ -301,7 +329,12 @@ func (v *Vault) Delete(name string) error {
 	if !v.enabled {
 		return nil
 	}
-	if err := v.writeRecord(context.Background(), `DELETE FROM vault WHERE name=?`, name); err != nil {
+	conn, err := v.db.Conn(context.Background())
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	if err := v.writeRecord(context.Background(), conn, `DELETE FROM vault WHERE name=?`, name); err != nil {
 		return newVaultError(vaultDeleteMessage)
 	}
 	return nil

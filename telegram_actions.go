@@ -216,7 +216,7 @@ func (a *App) telegram(w http.ResponseWriter, r *http.Request, action string, da
 			return
 		}
 		account := svc.tg.State().Account
-		if err := svc.vault.Set(ctx, "listener", map[string]any{"enabled": enabled, "account": account}); err != nil {
+		if err := svc.vault.SetInTx(ctx, tx, "listener", map[string]any{"enabled": enabled, "account": account}); err != nil {
 			_ = tx.Rollback()
 			a.tgFailure(w, err)
 			return

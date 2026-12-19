@@ -433,3 +433,52 @@ func vGet(db *sql.DB, keyPath, name string) (map[string]any, error) {
 	}
 	return v.Get(name)
 }
+
+// TestVaultSetInTxSharesCallerTransaction covers the production deadlock:
+// with SetMaxOpenConns(1), a caller transaction holds the only pooled
+// connection, so writing the vault through a second connection blocks forever.
+// SetInTx must run on the transaction's own connection.
+func TestVaultSetInTxSharesCallerTransaction(t *testing.T) {
+	root := t.TempDir()
+	db := vaultTestDB(t, filepath.Join(root, "records.db"))
+	keyPath := filepath.Join(root, "sample.key")
+	vaultTestKey(t, keyPath)
+	v, err := NewVault(db, keyPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sample := map[string]any{"enabled": true, "account": "77"}
+
+	tx, err := db.Begin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := v.SetInTx(context.Background(), tx, "listener", sample); err != nil {
+		_ = tx.Rollback()
+		t.Fatalf("SetInTx = %v", err)
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	got, err := v.Get("listener")
+	if err != nil || !reflect.DeepEqual(got, sample) {
+		t.Fatalf("committed Get = %#v, %v", got, err)
+	}
+
+	// A rollback must undo the vault write together with the caller's data.
+	tx2, err := db.Begin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := v.SetInTx(context.Background(), tx2, "listener", map[string]any{"enabled": false, "account": "77"}); err != nil {
+		_ = tx2.Rollback()
+		t.Fatalf("SetInTx(2) = %v", err)
+	}
+	if err := tx2.Rollback(); err != nil {
+		t.Fatal(err)
+	}
+	got, err = v.Get("listener")
+	if err != nil || !reflect.DeepEqual(got, sample) {
+		t.Fatalf("rolled back Get = %#v, %v (want original)", got, err)
+	}
+}
