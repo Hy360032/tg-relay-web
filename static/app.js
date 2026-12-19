@@ -223,6 +223,7 @@ async function api(path, data) {
   });
   let response, result;
   try {
+    if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') options.signal = AbortSignal.timeout(30000);
     response = await fetch('/api/' + path, options);
     result = await response.json();
   } catch {
